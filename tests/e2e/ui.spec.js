@@ -65,7 +65,7 @@ test('a select opens a rounded listbox; picking an option changes the native val
   await expect.poll(() => db.accessCalls.some((c) => c.name === 'access_set_app_default')).toBe(true);
 });
 
-test('the listbox is not clipped by the table and closes on Escape, an outside press and scroll', async ({ page }) => {
+test('the listbox is not clipped by the table and closes on Escape and an outside press, and follows its button when the page scrolls', async ({ page }) => {
   await fakeHub(page, { session: true, access: ADMIN });
   await page.goto('/admin/');
   const button = dropdownOf(page, APP_ACCESS).locator('.pb-dropdown__btn');
@@ -84,8 +84,13 @@ test('the listbox is not clipped by the table and closes on Escape, an outside p
 
   await button.click();
   await expect(list).toBeVisible();
-  await page.mouse.wheel(0, 300);
-  await expect(list).toHaveCount(0);
+  /* Scrolling the page moves the button: the list follows it instead of closing, and stays attached under it. */
+  await page.mouse.wheel(0, 120);
+  await expect(list).toBeVisible();
+  await expect.poll(async () => {
+    const [b, l] = await Promise.all([button.boundingBox(), list.boundingBox()]);
+    return Math.abs(l.y - (b.y + b.height + 6));
+  }).toBeLessThan(3);
 });
 
 test('keyboard: arrows move, Enter chooses, type-ahead jumps, and the native select follows', async ({ page }) => {

@@ -44,7 +44,17 @@ export function typeAheadIndex(labels, disabled, active, char) {
 
 /* ---------- internals ---------- */
 
-const labelOf = (select) => select.getAttribute('aria-label') || select.labels?.[0]?.textContent?.trim() || '';
+/* The accessible name: aria-label, else the text of the <label>, leaving out the control itself when the label wraps it
+   (a wrapping label's textContent would otherwise include every option). */
+function labelOf(select) {
+  const own = select.getAttribute('aria-label');
+  if (own) return own;
+  const label = select.labels?.[0];
+  if (!label) return '';
+  const copy = label.cloneNode(true);
+  copy.querySelectorAll('select, .pb-dropdown').forEach((el) => el.remove());
+  return copy.textContent.replace(/\s+/g, ' ').trim();
+}
 const wrapOf = (select) => select.closest('.pb-dropdown');
 const buttonOf = (select) => wrapOf(select)?.querySelector('.pb-dropdown__btn') ?? null;
 
@@ -76,8 +86,16 @@ function watch(select) {
 export function enhanceDropdown(select, { variant = 'well' } = {}) {
   if (!select || select.dataset.pbEnhanced) return;
   select.dataset.pbEnhanced = '1';
+  /* The wrapper takes over the select's place in the layout: full width when the select filled its container, and the
+     same flex sizing inside a flex row. Measured before the select is moved. */
+  const parent = select.parentElement;
+  const own = getComputedStyle(select);
+  const host = getComputedStyle(parent);
+  const inner = parent.clientWidth - parseFloat(host.paddingLeft || '0') - parseFloat(host.paddingRight || '0');
+  const block = select.offsetWidth > 0 && Math.abs(select.offsetWidth - inner) <= 2;
   const wrap = document.createElement('span');
-  wrap.className = `pb-dropdown${variant === 'raised' ? ' pb-dropdown--raised' : ''}`;
+  wrap.className = `pb-dropdown${variant === 'raised' ? ' pb-dropdown--raised' : ''}${block ? ' pb-dropdown--block' : ''}`;
+  if (/flex/.test(host.display) && own.flexGrow !== '0') wrap.style.setProperty('flex', own.flex);
   select.before(wrap);
   wrap.append(select);
   select.classList.add('pb-select--native');
@@ -118,7 +136,11 @@ function setActive(index) {
   options.forEach((o, k) => o.el.classList.toggle('is-active', k === i));
   current.active = i;
   button.setAttribute('aria-activedescendant', options[i].el.id);
-  options[i].el.scrollIntoView({ block: 'nearest' });
+  /* Scroll the list itself only: scrollIntoView would also scroll the page or dialog behind it, which closes the list. */
+  const { list } = current;
+  const el = options[i].el;
+  if (el.offsetTop < list.scrollTop) list.scrollTop = el.offsetTop - 8;
+  else if (el.offsetTop + el.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = el.offsetTop + el.offsetHeight - list.clientHeight + 8;
 }
 
 function choose(index) {
@@ -135,22 +157,25 @@ function choose(index) {
   }
 }
 
-/* Below the button by default; above it when there is not enough room below. Always inside the viewport. */
+/* Below the button by default; above it when there is not enough room below. Always inside the viewport.
+   `position: fixed` is relative to the screen, unless an ancestor has a transform (a dialog that is still animating
+   in): the list is first put at 0,0 to find where its containing block starts, and the offset is subtracted. */
 function place(button, list) {
   const rect = button.getBoundingClientRect();
   const gap = 6;
+  list.style.setProperty('left', '0px');
+  list.style.setProperty('top', '0px');
+  const origin = list.getBoundingClientRect();
   const below = window.innerHeight - rect.bottom - gap - 8;
   const above = rect.top - gap - 8;
   const up = below < Math.min(list.scrollHeight, MAX_LIST_HEIGHT) && above > below;
   list.style.setProperty('min-width', `${Math.round(rect.width)}px`);
   list.style.setProperty('max-height', `${Math.round(Math.min(MAX_LIST_HEIGHT, Math.max(120, up ? above : below)))}px`);
-  list.style.setProperty('left', `${Math.round(Math.max(8, Math.min(rect.left, window.innerWidth - list.offsetWidth - 8)))}px`);
-  if (up) {
-    list.style.setProperty('bottom', `${Math.round(window.innerHeight - rect.top + gap)}px`);
-    list.classList.add('pb-dropdown__list--up');
-  } else {
-    list.style.setProperty('top', `${Math.round(rect.bottom + gap)}px`);
-  }
+  list.classList.toggle('pb-dropdown__list--up', up);
+  const x = Math.max(8, Math.min(rect.left, window.innerWidth - list.offsetWidth - 8));
+  const y = up ? rect.top - gap - list.offsetHeight : rect.bottom + gap;
+  list.style.setProperty('left', `${Math.round(x - origin.left)}px`);
+  list.style.setProperty('top', `${Math.round(y - origin.top)}px`);
 }
 
 function open(select) {
@@ -225,7 +250,7 @@ function listen() {
   started = true;
   document.addEventListener('click', onClick);
   document.addEventListener('keydown', onKeydown);
-  /* Hovering moves the highlight; a press outside closes the list; scrolling or resizing would misplace it. */
+  /* Hovering moves the highlight; a press outside closes the list; resizing would misplace it. */
   document.addEventListener('pointermove', (e) => {
     const option = e.target.closest?.('.pb-dropdown__opt');
     if (option && current?.list.contains(option) && option.getAttribute('aria-disabled') !== 'true') setActive(Number(option.dataset.index));
@@ -234,7 +259,15 @@ function listen() {
     if (current && !e.target.closest?.('.pb-dropdown__list') && !e.target.closest?.('.pb-dropdown__btn')) close();
   });
   window.addEventListener('resize', () => close());
-  window.addEventListener('scroll', (e) => { if (current && !current.list.contains(e.target)) close(); }, true);
+  /* Scrolling that moves the button (the page, or a container holding it) moves the list with it; the list closes only
+     when the button has scrolled out of view. Focus moving into a dialog can scroll it just after the list opened. */
+  window.addEventListener('scroll', (e) => {
+    if (!current || current.list.contains(e.target)) return;
+    if (e.target !== document && !e.target.contains?.(current.button)) return;
+    const r = current.button.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > window.innerHeight) close();
+    else place(current.button, current.list);
+  }, true);
 }
 
 /* Enhances every matching <select> under `root`, and every one added later (pages that redraw their markup). */

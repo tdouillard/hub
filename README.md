@@ -19,7 +19,7 @@ npm run vendor       # copies Pebble CSS and the fonts into vendor/ (commit the 
 npm start            # http://localhost:3020
 ```
 
-Pebble (tokens, buttons, segmented control, dropdown, popover menu) comes from the shared style package, the `shared-style-lib` dependency. `npm run vendor` copies its CSS and `dropdown.js` into `vendor/pebble/` so GitHub Pages serves them itself. To take a new Pebble release: `npm update shared-style-lib && npm run vendor`, commit `vendor/`. `npm test` fails (`vendor-in-sync`) while `vendor/pebble` differs from the installed package. To try unreleased library changes, run `PEBBLE_DIR=../shared-style-lib/pebble/src npm run vendor`.
+Pebble (tokens, buttons, segmented control, dropdown, popover menu) comes from the shared style package, the `shared-style-lib` dependency. `npm run vendor` copies its CSS and `dropdown.js` into `vendor/pebble/` so GitHub Pages serves them itself. To take a new Pebble release: `npm update shared-style-lib && npm run vendor`, commit `vendor/`. `npm test` fails (`vendor-in-sync`) while `vendor/pebble` differs from the installed package. To try unreleased style changes from a local checkout, run `PEBBLE_DIR=../shared-style-lib/pebble/src npm run vendor`.
 
 ## Tests
 

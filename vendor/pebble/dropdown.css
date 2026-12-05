@@ -23,6 +23,7 @@
 
 .pb-dropdown { position: relative; display: inline-flex; min-width: 0; max-width: 100%; vertical-align: middle; }
 .pb-dropdown > .pb-select { width: auto; }
+.pb-dropdown--block { display: flex; width: 100%; }
 
 .pb-dropdown__btn {
   display: inline-flex;
