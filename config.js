@@ -6,11 +6,11 @@ window.HUB_CONFIG = {
   libraryUrl: "https://library.tdouillard.fr/",
   // Expenses has no deep link to its Access section (it is a view inside the app), so this opens the app.
   accessAdminUrl: "https://expenses.tdouillard.fr/",
-  // OAuth client ids of the apps (public values), keyed by app id. Placeholders until the platform
-  // `oauth:clients` step has created them; the consent page refuses every request until they are set.
+  // OAuth client ids of the apps (public values), keyed by app id. Created by the platform
+  // `oauth:clients` step (production clients; the dev clients are not accepted here).
   oauthClients: {
-    expenses: "REPLACE_WITH_EXPENSES_CLIENT_ID",
-    library: "REPLACE_WITH_LIBRARY_CLIENT_ID",
+    expenses: "9e97b93f-a13d-415f-ae77-7f6ffbe2ea42",
+    library: "399a66fb-6293-4b18-a228-377a96fed59e",
   },
   // Local hosts allowed as redirect targets for development clients only (never in production).
   devRedirectHosts: ["localhost", "127.0.0.1"],

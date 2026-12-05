@@ -39,7 +39,7 @@ The e2e tests never reach the real project: every request to the Supabase URL is
 | `supabaseUrl`, `supabaseKey` | Project A and its publishable key |
 | `expensesUrl`, `libraryUrl` | The apps |
 | `accessAdminUrl` | Where platform admins go for "Manage access" (currently the Expenses app root: it has no deep link to its Access section) |
-| `oauthClients` | **OAuth client ids of the apps, by app id.** Placeholders (`REPLACE_WITH_…_CLIENT_ID`) until the platform creates the public clients (`oauth:clients`). While they are placeholders the consent page refuses every request, by design |
+| `oauthClients` | **OAuth client ids of the apps, by app id.** Production clients created by the platform step `oauth:clients`. A value starting with `REPLACE_` is treated as unset: the consent page then refuses every request, by design |
 | `devRedirectHosts` | `localhost` and `127.0.0.1`: allowed as redirect targets for development clients only (any port: the check is on the host name). Local dev servers: Expenses on port 3003, Library on 5173 |
 
 `apps.json` lists the tiles: apps (`id` = the key of `app_access` in the token, `url`, `repo`, `icon`) and projects (`repo`, `kind`, `icon`, `url`). A project with `"url": null` has no GitHub Pages site and shows only its Code link. The tests check that every project has the fields and that each `url` is null or the project's own GitHub Pages address. Descriptions live in `src/i18n.js` (`d_<id>`).

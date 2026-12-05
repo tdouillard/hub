@@ -61,11 +61,11 @@ export async function fakeHub(page, options = {}) {
     user: user(),
   });
 
-  /* The config served to the page: the real file, with the test client ids in place of the placeholders. */
+  /* The config served to the page: the real file, with test client ids in place of the configured ones. */
   await page.route('**/config.js', async (route) => {
     const source = readFileSync(join(ROOT, 'config.js'), 'utf8')
-      .replace('REPLACE_WITH_EXPENSES_CLIENT_ID', TEST_CLIENTS.expenses)
-      .replace('REPLACE_WITH_LIBRARY_CLIENT_ID', TEST_CLIENTS.library);
+      .replace(/(\bexpenses:\s*)"[^"]*"/, `$1"${TEST_CLIENTS.expenses}"`)
+      .replace(/(\blibrary:\s*)"[^"]*"/, `$1"${TEST_CLIENTS.library}"`);
     await route.fulfill({ status: 200, contentType: 'text/javascript', body: source });
   });
 
