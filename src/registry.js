@@ -22,12 +22,6 @@ export function appByClientId(apps = [], clientId) {
   }) ?? null;
 }
 
-/* Where platform admins go for "Manage access": the root page of the app flagged `hostsAccessAdmin` (the access
-   admin is a section inside that app, reached from its menu). Null when no app hosts it: the link is then hidden. */
-export function accessAdminUrl(apps = []) {
-  return apps.find((app) => app.hostsAccessAdmin === true)?.url ?? null;
-}
-
 /* The registry file, loaded by each page. Null when it cannot be fetched or is malformed. */
 export async function fetchRegistry(url = new URL('../apps.json', import.meta.url)) {
   try {

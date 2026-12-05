@@ -27,6 +27,23 @@ test('a signed-in user who is not a platform administrator sees No access, and s
   expect(db.accessCalls).toEqual([]);
 });
 
+test('Manage access in the hub menu opens the access admin in the same tab', async ({ page }) => {
+  await fakeHub(page, { session: true, access: ADMIN });
+  await page.goto('/');
+  await page.click('#menu-btn');
+  await expect(page.locator('#manage-access')).toHaveAttribute('href', 'admin/');
+  await page.click('#manage-access');
+  await page.waitForURL(/\/admin\/$/);
+  await expect(page.locator('#access-apps')).toBeVisible();
+});
+
+test('the Manage access link is hidden from users who are not platform administrators', async ({ page }) => {
+  await fakeHub(page, { session: true, access: { alpha: 'admin' } });
+  await page.goto('/');
+  await page.click('#menu-btn');
+  await expect(page.locator('#manage-access')).toBeHidden();
+});
+
 test('a platform administrator sees the apps, the groups, the users and the domains', async ({ page }) => {
   const db = await fakeHub(page, { session: true, access: ADMIN });
   await page.goto('/admin/');

@@ -10,7 +10,6 @@ export const ALPHA = {
   url: 'https://alpha.example.test/',
   repo: 'alpha-app',
   oauthClientId: 'client-alpha',
-  hostsAccessAdmin: true,
 };
 
 export const BETA = {

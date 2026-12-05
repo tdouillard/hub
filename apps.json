@@ -3,7 +3,6 @@
     {
       "id": "expenses",
       "kind": "app",
-      "hostsAccessAdmin": true,
       "name": { "en": "Expenses", "fr": "Dépenses", "de": "Ausgaben" },
       "description": { "en": "Shared expenses, gifts and payments", "fr": "Dépenses partagées, cadeaux et remboursements", "de": "Geteilte Ausgaben, Geschenke und Zahlungen" },
       "icon": "receipt",

@@ -7,7 +7,7 @@ import { esc, initials, toast } from './ui.js';
 import { initialLang, initialTheme, saveLang, saveTheme, paintPrefs, bindPrefs } from './prefs.js';
 import { resolveSession } from './session.js';
 import { mountSignIn } from './signinView.js';
-import { localized, fetchRegistry, accessAdminUrl } from './registry.js';
+import { localized, fetchRegistry } from './registry.js';
 
 const GITHUB = 'https://github.com/tdouillard/';
 const $ = (sel) => document.querySelector(sel);
@@ -119,11 +119,10 @@ function renderHome() {
   $('#menu-email').textContent = client.email;
   $('#avatar').textContent = initials(client.email);
   const manage = $('#manage-access');
-  const adminUrl = accessAdminUrl(state.catalog.apps);
-  const platformAdmin = Boolean(state.access) && isPlatformAdmin(state.access) && Boolean(adminUrl);
+  const platformAdmin = Boolean(state.access) && isPlatformAdmin(state.access);
   manage.hidden = !platformAdmin;
   if (platformAdmin) {
-    manage.href = adminUrl;
+    manage.href = 'admin/'; // the access admin is a page of the hub, same tab
     manage.innerHTML = `${iconSvg('shield')}<span>${esc(t('manageAccess'))}</span>`;
   }
   $('#apps').innerHTML = state.catalog.apps.map(appCard).join('');
