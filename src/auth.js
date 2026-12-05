@@ -1,7 +1,7 @@
 import { decodeJwtPayload } from './appAccess.js';
 
 /* Supabase client for the hub: GoTrue (sign-in, MFA, sign-out, OAuth consent) and PostgREST/Storage calls over fetch.
-   Adapted from expense-split/src/services/supabase.js (same refresh and 401-retry logic), with its own storage key
+   Same refresh and 401-retry logic as the apps' own Supabase clients, with its own storage key
    and the `public` schema (the hub only calls public RPCs). The session lives on hub.tdouillard.fr only. */
 
 export const SESSION_KEY = 'hub.session';

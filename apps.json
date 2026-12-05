@@ -1,17 +1,35 @@
 {
   "apps": [
-    { "id": "expenses", "url": "https://expenses.tdouillard.fr/", "repo": "custom-expenses-app", "icon": "receipt" },
-    { "id": "library", "url": "https://library.tdouillard.fr/", "repo": "libray-app", "icon": "book" }
+    {
+      "id": "expenses",
+      "kind": "app",
+      "name": { "en": "Expenses", "fr": "Dépenses", "de": "Ausgaben" },
+      "description": { "en": "Shared expenses, gifts and payments", "fr": "Dépenses partagées, cadeaux et remboursements", "de": "Geteilte Ausgaben, Geschenke und Zahlungen" },
+      "icon": "receipt",
+      "url": "https://expenses.tdouillard.fr/",
+      "repo": "custom-expenses-app",
+      "oauthClientId": "9e97b93f-a13d-415f-ae77-7f6ffbe2ea42"
+    },
+    {
+      "id": "library",
+      "kind": "app",
+      "name": { "en": "Library", "fr": "Bibliothèque", "de": "Bibliothek" },
+      "description": { "en": "Books and comics collection", "fr": "Collection de livres et de BD", "de": "Sammlung von Büchern und Comics" },
+      "icon": "book",
+      "url": "https://library.tdouillard.fr/",
+      "repo": "libray-app",
+      "oauthClientId": "399a66fb-6293-4b18-a228-377a96fed59e"
+    }
   ],
   "projects": [
-    { "id": "food", "name": "Food tracking", "repo": "food-tracking", "url": "https://tdouillard.github.io/food-tracking/", "kind": "tool", "icon": "apple" },
-    { "id": "gifts", "name": "Family gift list", "repo": "family-gift-list", "url": null, "kind": "tool", "icon": "gift" },
-    { "id": "dash", "name": "Project dashboard", "repo": "project-dashboard", "url": null, "kind": "tool", "icon": "grid" },
-    { "id": "tetris", "name": "Tetris", "repo": "tetris-js", "url": null, "kind": "game", "icon": "blocks" },
-    { "id": "cross", "name": "Crossword", "repo": "crossword-puzzle", "url": "https://tdouillard.github.io/crossword-puzzle/", "kind": "game", "icon": "crossword" },
-    { "id": "quiz", "name": "Quiz", "repo": "quizz-web-page", "url": null, "kind": "game", "icon": "quiz" },
-    { "id": "escape", "name": "Escape game", "repo": "escape-game-web", "url": null, "kind": "game", "icon": "key" },
-    { "id": "bracket", "name": "NBA bracket 2025", "repo": "bracket", "url": null, "kind": "game", "icon": "trophy" },
-    { "id": "anniv", "name": "Anniversary", "repo": "anniversary-play", "url": "https://tdouillard.github.io/anniversary-play/", "kind": "game", "icon": "heart" }
+    { "id": "food", "name": "Food tracking", "description": { "en": "Track what you eat each day", "fr": "Suivez ce que vous mangez chaque jour", "de": "Verfolge, was du jeden Tag isst" }, "repo": "food-tracking", "url": "https://tdouillard.github.io/food-tracking/", "kind": "tool", "icon": "apple" },
+    { "id": "gifts", "name": "Family gift list", "description": { "en": "Gift ideas and their status, shared with a group", "fr": "Idées cadeaux et leur statut, partagées en groupe", "de": "Geschenkideen und ihr Status, mit einer Gruppe geteilt" }, "repo": "family-gift-list", "url": null, "kind": "tool", "icon": "gift" },
+    { "id": "dash", "name": "Project dashboard", "description": { "en": "Browse all my GitHub projects", "fr": "Parcourir tous mes projets GitHub", "de": "Alle meine GitHub-Projekte durchsuchen" }, "repo": "project-dashboard", "url": null, "kind": "tool", "icon": "grid" },
+    { "id": "tetris", "name": "Tetris", "description": { "en": "Falling blocks in the browser", "fr": "Blocs qui tombent, dans le navigateur", "de": "Fallende Blöcke im Browser" }, "repo": "tetris-js", "url": null, "kind": "game", "icon": "blocks" },
+    { "id": "cross", "name": "Crossword", "description": { "en": "Crossword puzzle on the web", "fr": "Mots croisés en ligne", "de": "Kreuzworträtsel im Web" }, "repo": "crossword-puzzle", "url": "https://tdouillard.github.io/crossword-puzzle/", "kind": "game", "icon": "crossword" },
+    { "id": "quiz", "name": "Quiz", "description": { "en": "Quiz rendered as a web page", "fr": "Quiz affiché comme page web", "de": "Quiz als Webseite" }, "repo": "quizz-web-page", "url": null, "kind": "game", "icon": "quiz" },
+    { "id": "escape", "name": "Escape game", "description": { "en": "Escape game built from my other projects", "fr": "Escape game construit à partir de mes autres projets", "de": "Escape-Spiel aus meinen anderen Projekten" }, "repo": "escape-game-web", "url": null, "kind": "game", "icon": "key" },
+    { "id": "bracket", "name": "NBA bracket 2025", "description": { "en": "NBA 2025 playoff bracket", "fr": "Tableau des playoffs NBA 2025", "de": "NBA-Playoff-Bracket 2025" }, "repo": "bracket", "url": null, "kind": "game", "icon": "trophy" },
+    { "id": "anniv", "name": "Anniversary", "description": { "en": "Anniversary game", "fr": "Jeu d’anniversaire", "de": "Jubiläumsspiel" }, "repo": "anniversary-play", "url": "https://tdouillard.github.io/anniversary-play/", "kind": "game", "icon": "heart" }
   ]
 }

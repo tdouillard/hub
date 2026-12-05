@@ -1,11 +1,13 @@
 /* Pure decision logic of the /oauth/consent page (no DOM, no globals: unit tested in tests/unit).
    Supabase asks us, for each OAuth request from one of our apps, whether to approve it. We approve only when:
-   - the client is one of ours (config.oauthClients),
-   - the redirect goes to that app's own domain (or a development host listed in config.devRedirectHosts),
+   - the client is one of the registered apps (apps[].oauthClientId in apps.json),
+   - the redirect goes to that app's own domain (its url), or to a development host listed in devRedirectHosts,
    - the signed-in user has access to that app (otherwise we deny and show "No access").
+   `cfg` is { apps, devRedirectHosts }: the registry's apps and the dev hosts (config.js).
    `api` is the hub's auth client: getAuthorization(id) and consentAuthorization(id, action). */
 
 import { hasApp } from './appAccess.js';
+import { appById, appByClientId } from './registry.js';
 
 const AUTHORIZATION_ID = /^[A-Za-z0-9_-]{8,100}$/;
 
@@ -19,15 +21,6 @@ const hostOf = (url) => {
   try { return new URL(url).hostname; } catch { return ''; }
 };
 
-/* The app id whose OAuth client has this id, or null. Placeholders from config never match. */
-export function appIdForClient(clientId, oauthClients = {}) {
-  if (!clientId || typeof clientId !== 'string') return null;
-  return Object.keys(oauthClients).find((appId) => {
-    const configured = oauthClients[appId];
-    return typeof configured === 'string' && !configured.startsWith('REPLACE_') && configured === clientId;
-  }) ?? null;
-}
-
 /* Is `url` a redirect we may send the browser to for this app? */
 export function isAllowedRedirect(url, appId, cfg) {
   let u;
@@ -35,7 +28,7 @@ export function isAllowedRedirect(url, appId, cfg) {
   if (!['https:', 'http:'].includes(u.protocol)) return false;
   if ((cfg.devRedirectHosts || []).includes(u.hostname)) return true;
   if (u.protocol !== 'https:') return false;
-  const app = (cfg.apps || []).find((a) => a.id === appId);
+  const app = appById(cfg.apps, appId);
   return Boolean(app) && hostOf(app.url) === u.hostname;
 }
 
@@ -47,10 +40,10 @@ export function isAllowedRedirectAny(url, cfg) {
 /* Checks the pending authorization returned by Supabase. Returns { ok: true, appId } or { ok: false, reason }. */
 export function validateAuthorization(details, cfg) {
   if (!details?.authorization_id) return { ok: false, reason: 'bad-response' };
-  const appId = appIdForClient(details.client?.id, cfg.oauthClients);
-  if (!appId) return { ok: false, reason: 'unknown-client' };
-  if (!isAllowedRedirect(details.redirect_uri, appId, cfg)) return { ok: false, reason: 'bad-redirect' };
-  return { ok: true, appId };
+  const app = appByClientId(cfg.apps, details.client?.id);
+  if (!app) return { ok: false, reason: 'unknown-client' };
+  if (!isAllowedRedirect(details.redirect_uri, app.id, cfg)) return { ok: false, reason: 'bad-redirect' };
+  return { ok: true, appId: app.id };
 }
 
 /* Runs the whole decision. Returns one of:

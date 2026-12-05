@@ -1,22 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  parseAuthorizationId, appIdForClient, isAllowedRedirect, validateAuthorization, runConsent,
+  parseAuthorizationId, isAllowedRedirect, validateAuthorization, runConsent,
 } from '../../src/oauthConsent.js';
+import { ALPHA, BETA, GAMMA, TEST_CFG, registryWithApps } from '../fixtures/registry.js';
 
-const cfg = {
-  apps: [
-    { id: 'expenses', url: 'https://expenses.tdouillard.fr/', repo: 'custom-expenses-app', icon: 'receipt' },
-    { id: 'library', url: 'https://library.tdouillard.fr/', repo: 'libray-app', icon: 'book' },
-  ],
-  oauthClients: { expenses: 'client-expenses', library: 'client-library' },
-  devRedirectHosts: ['localhost', '127.0.0.1'],
-};
+const cfg = TEST_CFG;
+const cb = (app, query = '') => new URL(`/auth/callback${query}`, app.url).href;
 
 const pending = (overrides = {}) => ({
   authorization_id: 'auth-0001-abcdef',
-  redirect_uri: 'https://expenses.tdouillard.fr/auth/callback',
-  client: { id: 'client-expenses', name: 'Expenses' },
+  redirect_uri: cb(ALPHA),
+  client: { id: ALPHA.oauthClientId, name: ALPHA.id },
   user: { id: 'u1' },
   scope: 'openid',
   ...overrides,
@@ -39,53 +34,46 @@ test('parseAuthorizationId accepts an id and rejects missing or malformed values
   assert.equal(parseAuthorizationId('?authorization_id=../../etc/passwd'), '');
 });
 
-test('appIdForClient maps only configured, non-placeholder client ids', () => {
-  assert.equal(appIdForClient('client-library', cfg.oauthClients), 'library');
-  assert.equal(appIdForClient('someone-else', cfg.oauthClients), null);
-  assert.equal(appIdForClient(undefined, cfg.oauthClients), null);
-  const placeholder = { expenses: 'REPLACE_WITH_EXPENSES_CLIENT_ID' };
-  assert.equal(appIdForClient('REPLACE_WITH_EXPENSES_CLIENT_ID', placeholder), null);
-});
-
 test('isAllowedRedirect: https on the app own domain only, dev hosts for development', () => {
-  assert.equal(isAllowedRedirect('https://expenses.tdouillard.fr/auth/callback', 'expenses', cfg), true);
-  assert.equal(isAllowedRedirect('https://library.tdouillard.fr/auth/callback', 'expenses', cfg), false, 'other app domain');
-  assert.equal(isAllowedRedirect('https://evil.example/auth/callback', 'expenses', cfg), false);
-  assert.equal(isAllowedRedirect('http://expenses.tdouillard.fr/auth/callback', 'expenses', cfg), false, 'no plain http in production');
-  assert.equal(isAllowedRedirect('http://localhost:5173/callback', 'expenses', cfg), true);
-  assert.equal(isAllowedRedirect('javascript:alert(1)', 'expenses', cfg), false);
-  assert.equal(isAllowedRedirect('not a url', 'expenses', cfg), false);
+  assert.equal(isAllowedRedirect(cb(ALPHA), 'alpha', cfg), true);
+  assert.equal(isAllowedRedirect(cb(BETA), 'alpha', cfg), false, 'other app domain');
+  assert.equal(isAllowedRedirect('https://evil.example/auth/callback', 'alpha', cfg), false);
+  assert.equal(isAllowedRedirect('http://alpha.example.test/auth/callback', 'alpha', cfg), false, 'no plain http in production');
+  assert.equal(isAllowedRedirect('http://localhost:5173/callback', 'alpha', cfg), true);
+  assert.equal(isAllowedRedirect('javascript:alert(1)', 'alpha', cfg), false);
+  assert.equal(isAllowedRedirect('not a url', 'alpha', cfg), false);
+  assert.equal(isAllowedRedirect(cb(ALPHA), 'unknown-app', cfg), false, 'an app not in the registry');
 });
 
-test('validateAuthorization accepts our client on its own domain', () => {
-  assert.deepEqual(validateAuthorization(pending(), cfg), { ok: true, appId: 'expenses' });
+test('validateAuthorization accepts a registered client on its own domain', () => {
+  assert.deepEqual(validateAuthorization(pending(), cfg), { ok: true, appId: 'alpha' });
 });
 
 test('validateAuthorization refuses unknown clients, bad redirects and incomplete responses', () => {
   assert.equal(validateAuthorization(pending({ client: { id: 'client-x' } }), cfg).reason, 'unknown-client');
   assert.equal(validateAuthorization(pending({ redirect_uri: 'https://evil.example/cb' }), cfg).reason, 'bad-redirect');
-  assert.equal(validateAuthorization({ client: { id: 'client-expenses' } }, cfg).reason, 'bad-response');
+  assert.equal(validateAuthorization({ client: { id: ALPHA.oauthClientId } }, cfg).reason, 'bad-response');
 });
 
 test('runConsent approves a user with access and returns the redirect', async () => {
-  const api = fakeApi({ details: pending(), consent: () => ({ redirect_url: 'https://expenses.tdouillard.fr/auth/callback?code=c1' }) });
+  const api = fakeApi({ details: pending(), consent: () => ({ redirect_url: cb(ALPHA, '?code=c1') }) });
   let app = '';
-  const out = await runConsent({ authorizationId: 'auth-0001-abcdef', api, cfg, access: { expenses: 'member' }, onApp: (id) => { app = id; } });
-  assert.deepEqual(out, { kind: 'redirect', url: 'https://expenses.tdouillard.fr/auth/callback?code=c1' });
+  const out = await runConsent({ authorizationId: 'auth-0001-abcdef', api, cfg, access: { alpha: 'member' }, onApp: (id) => { app = id; } });
+  assert.deepEqual(out, { kind: 'redirect', url: cb(ALPHA, '?code=c1') });
   assert.deepEqual(api.calls, [['get', 'auth-0001-abcdef'], ['consent', 'auth-0001-abcdef', 'approve']]);
-  assert.equal(app, 'expenses');
+  assert.equal(app, 'alpha');
 });
 
 test('runConsent denies a user without access and returns the no-access outcome, approving nothing', async () => {
   const api = fakeApi({
     details: pending(),
-    consent: () => ({ redirect_url: 'https://expenses.tdouillard.fr/auth/callback?error=access_denied' }),
+    consent: () => ({ redirect_url: cb(ALPHA, '?error=access_denied') }),
   });
-  const out = await runConsent({ authorizationId: 'auth-0001-abcdef', api, cfg, access: { library: 'member' } });
+  const out = await runConsent({ authorizationId: 'auth-0001-abcdef', api, cfg, access: { beta: 'member' } });
   assert.deepEqual(out, {
     kind: 'no-access',
-    appId: 'expenses',
-    redirectUrl: 'https://expenses.tdouillard.fr/auth/callback?error=access_denied',
+    appId: 'alpha',
+    redirectUrl: cb(ALPHA, '?error=access_denied'),
   });
   assert.deepEqual(api.calls.map((c) => c[2]), [undefined, 'deny']);
 });
@@ -94,26 +82,26 @@ test('runConsent falls back to the redirect_uri when the deny response has no us
   const api = fakeApi({ details: pending(), consent: () => ({}) });
   const out = await runConsent({ authorizationId: 'auth-0001-abcdef', api, cfg, access: {} });
   assert.equal(out.kind, 'no-access');
-  assert.equal(out.redirectUrl, 'https://expenses.tdouillard.fr/auth/callback');
+  assert.equal(out.redirectUrl, cb(ALPHA));
 });
 
 test('runConsent refuses an unknown client without any approve or deny call', async () => {
   const api = fakeApi({ details: pending({ client: { id: 'client-x' } }) });
-  const out = await runConsent({ authorizationId: 'auth-0001-abcdef', api, cfg, access: { expenses: 'admin' } });
+  const out = await runConsent({ authorizationId: 'auth-0001-abcdef', api, cfg, access: { alpha: 'admin' } });
   assert.deepEqual(out, { kind: 'rejected', reason: 'unknown-client' });
   assert.deepEqual(api.calls, [['get', 'auth-0001-abcdef']]);
 });
 
 test('runConsent refuses an approval whose redirect is not on the app domain', async () => {
   const api = fakeApi({ details: pending(), consent: () => ({ redirect_url: 'https://evil.example/steal' }) });
-  const out = await runConsent({ authorizationId: 'auth-0001-abcdef', api, cfg, access: { expenses: 'member' } });
+  const out = await runConsent({ authorizationId: 'auth-0001-abcdef', api, cfg, access: { alpha: 'member' } });
   assert.deepEqual(out, { kind: 'rejected', reason: 'bad-redirect' });
 });
 
 test('runConsent returns an already-approved redirect as is, without consent calls', async () => {
-  const api = fakeApi({ details: { redirect_url: 'https://library.tdouillard.fr/auth/callback?code=old' } });
+  const api = fakeApi({ details: { redirect_url: cb(BETA, '?code=old') } });
   const out = await runConsent({ authorizationId: 'auth-0001-abcdef', api, cfg, access: {} });
-  assert.deepEqual(out, { kind: 'redirect', url: 'https://library.tdouillard.fr/auth/callback?code=old' });
+  assert.deepEqual(out, { kind: 'redirect', url: cb(BETA, '?code=old') });
   assert.deepEqual(api.calls, [['get', 'auth-0001-abcdef']]);
 });
 
@@ -121,4 +109,21 @@ test('runConsent refuses an already-approved redirect to an unknown host', async
   const api = fakeApi({ details: { redirect_url: 'https://evil.example/cb?code=1' } });
   const out = await runConsent({ authorizationId: 'auth-0001-abcdef', api, cfg, access: {} });
   assert.deepEqual(out, { kind: 'rejected', reason: 'bad-response' });
+});
+
+test('a third app added to the registry is accepted by the consent logic, with no code change', async () => {
+  const threeApps = { apps: registryWithApps([ALPHA, BETA, GAMMA]).apps, devRedirectHosts: [] };
+  const api = fakeApi({
+    details: pending({ redirect_uri: cb(GAMMA), client: { id: GAMMA.oauthClientId, name: GAMMA.id } }),
+    consent: () => ({ redirect_url: cb(GAMMA, '?code=g1') }),
+  });
+  let app = '';
+  const out = await runConsent({ authorizationId: 'auth-0001-abcdef', api, cfg: threeApps, access: { gamma: 'member' }, onApp: (id) => { app = id; } });
+  assert.deepEqual(out, { kind: 'redirect', url: cb(GAMMA, '?code=g1') });
+  assert.equal(app, 'gamma');
+
+  const denied = fakeApi({ details: pending({ redirect_uri: cb(GAMMA), client: { id: GAMMA.oauthClientId } }) });
+  const no = await runConsent({ authorizationId: 'auth-0001-abcdef', api: denied, cfg: threeApps, access: { alpha: 'admin' } });
+  assert.equal(no.kind, 'no-access');
+  assert.equal(no.appId, 'gamma');
 });

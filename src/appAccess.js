@@ -1,9 +1,8 @@
 /* App access from the Supabase access token. The platform token hook writes `app_access` into the claims:
-   {"expenses":"member","library":"admin","platform":"admin"}: one key per app the user may use. No key = no access.
-   Reading the payload here is not a security check: RLS in the database enforces access. This only decides what to show.
-   Same logic as libray-app/frontend/src/services/appAccess.ts. */
+   {"alpha":"member","beta":"admin","platform":"admin"}: one key per app id the user may use. No key = no access.
+   Reading the payload here is not a security check: RLS in the database enforces access. This only decides what to show. */
 
-/* Payload (second segment) of a JWT as an object, or null when the token is missing or malformed. Base64url, no library. */
+/* Payload (second segment) of a JWT as an object, or null when the token is missing or malformed. Base64url, no dependency. */
 export function decodeJwtPayload(token) {
   const part = String(token ?? '').split('.')[1];
   if (!part) return null;

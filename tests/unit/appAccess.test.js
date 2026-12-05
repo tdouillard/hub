@@ -18,12 +18,12 @@ test('decodeJwtPayload returns null for missing or malformed tokens', () => {
 });
 
 test('appAccessOf returns the app_access claim, or {} when absent or not an object', () => {
-  assert.deepEqual(appAccessOf(jwt({ app_access: { expenses: 'member', library: 'admin', platform: 'admin' } })), {
-    expenses: 'member', library: 'admin', platform: 'admin',
+  assert.deepEqual(appAccessOf(jwt({ app_access: { alpha: 'member', beta: 'admin', platform: 'admin' } })), {
+    alpha: 'member', beta: 'admin', platform: 'admin',
   });
   assert.deepEqual(appAccessOf(jwt({ sub: 'u1' })), {});
-  assert.deepEqual(appAccessOf(jwt({ app_access: ['expenses'] })), {});
-  assert.deepEqual(appAccessOf(jwt({ app_access: 'expenses' })), {});
+  assert.deepEqual(appAccessOf(jwt({ app_access: ['alpha'] })), {});
+  assert.deepEqual(appAccessOf(jwt({ app_access: 'alpha' })), {});
   assert.deepEqual(appAccessOf(null), {});
 });
 
@@ -34,13 +34,13 @@ test('aalOf reads the assurance level', () => {
 });
 
 test('hasApp, isAppAdmin and isPlatformAdmin', () => {
-  const access = { expenses: 'member', library: 'admin', platform: 'admin' };
-  assert.equal(hasApp(access, 'expenses'), true);
+  const access = { alpha: 'member', beta: 'admin', platform: 'admin' };
+  assert.equal(hasApp(access, 'alpha'), true);
   assert.equal(hasApp(access, 'missing'), false);
-  assert.equal(hasApp({}, 'expenses'), false);
-  assert.equal(hasApp(null, 'expenses'), false);
-  assert.equal(isAppAdmin(access, 'library'), true);
-  assert.equal(isAppAdmin(access, 'expenses'), false);
+  assert.equal(hasApp({}, 'alpha'), false);
+  assert.equal(hasApp(null, 'alpha'), false);
+  assert.equal(isAppAdmin(access, 'beta'), true);
+  assert.equal(isAppAdmin(access, 'alpha'), false);
   assert.equal(isPlatformAdmin(access), true);
-  assert.equal(isPlatformAdmin({ expenses: 'member' }), false);
+  assert.equal(isPlatformAdmin({ alpha: 'member' }), false);
 });
