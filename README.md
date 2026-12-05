@@ -19,7 +19,7 @@ npm run vendor       # copies Pebble CSS and the fonts into vendor/ (commit the 
 npm start            # http://localhost:3020
 ```
 
-`npm run vendor` reads the Pebble styles from the sibling folder `../shared-style-lib/pebble/src/css`, as the other apps do.
+Pebble (tokens, buttons, segmented control, dropdown, popover menu) comes from the shared style package, the `shared-style-lib` dependency. `npm run vendor` copies its CSS and `dropdown.js` into `vendor/pebble/` so GitHub Pages serves them itself. To take a new Pebble release: `npm update shared-style-lib && npm run vendor`, commit `vendor/`. `npm test` fails (`vendor-in-sync`) while `vendor/pebble` differs from the installed package. To try unreleased library changes, run `PEBBLE_DIR=../shared-style-lib/pebble/src npm run vendor`.
 
 ## Tests
 
@@ -88,7 +88,7 @@ A development client needs a development OAuth client id in the registry. A valu
 1. Repository settings → Pages: deploy from branch `main`, folder `/` (root).
 2. `CNAME` contains `hub.tdouillard.fr`; DNS at OVH: `hub CNAME tdouillard.github.io.`
 3. Enable *Enforce HTTPS* once the certificate is issued.
-4. Commit `vendor/` (Pebble and fonts). Re-run `npm run vendor` when the shared Pebble styles change.
+4. Commit `vendor/` (Pebble and fonts). After a new shared-style-lib release: `npm update shared-style-lib && npm run vendor`.
 
 Do not commit `docs/` (the design mockup loads Google Fonts; it is not part of the site). `.gitignore` covers `node_modules`, `.env` and the test reports.
 

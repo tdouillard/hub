@@ -8,6 +8,10 @@
 <title>Hub · tdouillard</title>
 <script src="src/framebust.js"></script>
 <link rel="stylesheet" href="vendor/pebble/tokens.css">
+<link rel="stylesheet" href="vendor/pebble/button.css">
+<link rel="stylesheet" href="vendor/pebble/form.css">
+<link rel="stylesheet" href="vendor/pebble/dropdown.css">
+<link rel="stylesheet" href="vendor/pebble/menu.css">
 <link rel="stylesheet" href="styles/fonts.css">
 <link rel="stylesheet" href="styles/hub.css">
 <script src="config.js"></script>
@@ -59,39 +63,39 @@
         <span class="icon-tile brand__mark" data-icon="hub"></span>
         <span class="brand__name" data-i18n="title">Hub</span>
       </div>
-      <div class="menu-wrap">
+      <div class="pb-menu-wrap">
         <button class="btn avatar-btn" type="button" id="menu-btn" aria-expanded="false" aria-controls="menu" data-i18n-label="account">
           <span class="avatar" id="avatar">?</span>
           <span data-icon="chevron"></span>
         </button>
-        <div class="menu" id="menu" hidden>
-          <div class="menu__who">
-            <span class="menu__who-label" data-i18n="signedInAs">Signed in as</span>
-            <span class="menu__who-email od-truncate" id="menu-email"></span>
+        <div class="pb-menu" id="menu" hidden>
+          <div class="pb-menu__who">
+            <span class="pb-menu__who-label" data-i18n="signedInAs">Signed in as</span>
+            <span class="pb-menu__who-value" id="menu-email"></span>
           </div>
-          <div class="menu__group" role="group" aria-labelledby="menu-lang">
-            <span class="menu__label" id="menu-lang" data-i18n="lang">Language</span>
-            <div class="segmented" id="lang-seg">
+          <div class="pb-menu__group" role="group" aria-labelledby="menu-lang">
+            <span class="pb-menu__label" id="menu-lang" data-i18n="lang">Language</span>
+            <div class="pb-seg" id="lang-seg">
               <button type="button" data-lang="en">English</button>
               <button type="button" data-lang="fr">Français</button>
               <button type="button" data-lang="de">Deutsch</button>
             </div>
           </div>
-          <div class="menu__group" role="group" aria-labelledby="menu-theme">
-            <span class="menu__label" id="menu-theme" data-i18n="theme">Theme</span>
-            <div class="segmented" id="theme-seg">
+          <div class="pb-menu__group" role="group" aria-labelledby="menu-theme">
+            <span class="pb-menu__label" id="menu-theme" data-i18n="theme">Theme</span>
+            <div class="pb-seg" id="theme-seg">
               <button type="button" data-theme-set="light" data-i18n="light">Light</button>
               <button type="button" data-theme-set="dark" data-i18n="dark">Dark</button>
             </div>
           </div>
-          <div class="menu__links" id="menu-links">
-            <a class="btn btn--ghost btn--block" id="manage-access" href="admin/" hidden></a>
+          <div class="pb-menu__section" id="menu-links">
+            <a class="pb-btn pb-btn--ghost" id="manage-access" href="admin/" hidden></a>
           </div>
-          <div class="menu__danger">
-            <button class="btn btn--danger btn--block" type="button" data-action="ask-signout">
+          <div class="pb-menu__section">
+            <button class="pb-btn pb-btn--danger" type="button" data-action="ask-signout">
               <span data-icon="logout"></span><span data-i18n="signOutAll">Sign out of all apps</span>
             </button>
-            <button class="btn btn--danger btn--block" type="button" data-action="ask-delete">
+            <button class="pb-btn pb-btn--danger" type="button" data-action="ask-delete">
               <span data-icon="trash"></span><span data-i18n="deleteAll">Delete my account everywhere</span>
             </button>
           </div>

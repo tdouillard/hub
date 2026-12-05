@@ -1,0 +1,111 @@
+/* =====================================================================
+   PEBBLE – dropdown (behaviour: pebble/src/dropdown.js)
+   A rounded replacement for the list of a native <select>. The button looks like the control it replaces (a sunken
+   well like .pb-select, or a raised button); the list is a raised panel whose chosen option sinks in.
+   Markup produced by initDropdowns():
+     <span class="pb-dropdown [pb-dropdown--raised]">
+       <select class="pb-select pb-select--native">…</select>        (hidden, still holds the value)
+       <button class="pb-dropdown__btn">…label…chevron</button>
+     </span>
+     <ul class="pb-dropdown__list" role="listbox"><li class="pb-dropdown__opt" role="option">…</li></ul>
+   ===================================================================== */
+
+/* The real <select>: out of sight, out of the layout, still reachable by scripts and test tools. */
+.pb-select--native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pb-dropdown { position: relative; display: inline-flex; min-width: 0; max-width: 100%; vertical-align: middle; }
+.pb-dropdown > .pb-select { width: auto; }
+
+.pb-dropdown__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pb-s2);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--pb-tap);
+  padding: 0 var(--pb-s3);
+  border: 0;
+  border-radius: var(--pb-r1);
+  background: var(--pb-bg);
+  color: var(--pb-text);
+  box-shadow: var(--pb-inset);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: box-shadow var(--pb-t-fast) var(--pb-ease-out), color var(--pb-t-fast) var(--pb-ease-out);
+}
+.pb-dropdown__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pb-dropdown__chevron {
+  --pb-icon-size: 16px;
+  display: inline-grid;
+  flex: none;
+  width: var(--pb-icon-size);
+  height: var(--pb-icon-size);
+  color: var(--pb-mute);
+  transition: transform var(--pb-t-fast) var(--pb-ease-out), color var(--pb-t-fast) var(--pb-ease-out);
+}
+.pb-dropdown__chevron > svg { width: 100%; height: 100%; }
+.pb-dropdown__btn[aria-expanded="true"] { color: var(--pb-accent); box-shadow: var(--pb-inset), 0 0 0 2px var(--pb-accent-soft); }
+.pb-dropdown__btn[aria-expanded="true"] .pb-dropdown__chevron { color: var(--pb-accent); transform: rotate(180deg); }
+.pb-dropdown__btn:disabled { color: var(--pb-faint); cursor: not-allowed; }
+.pb-dropdown__btn:focus-visible { outline: 2px solid var(--pb-accent); outline-offset: 2px; }
+@media (hover: hover) { .pb-dropdown__btn:hover:not(:disabled) { color: var(--pb-accent); } }
+
+/* Raised variant: for toolbars and table cells, where a sunken well would read as a text field. */
+.pb-dropdown--raised .pb-dropdown__btn { padding: 0 var(--pb-s4); font-size: var(--pb-fs-sm); font-weight: 700; box-shadow: var(--pb-raise-sm); }
+.pb-dropdown--raised .pb-dropdown__btn[aria-expanded="true"] { box-shadow: var(--pb-inset); }
+
+/* The list. position: fixed, placed by the script; attached to <body> (or the enclosing <dialog>). */
+.pb-dropdown__list {
+  position: fixed;
+  z-index: 60;
+  margin: 0;
+  padding: var(--pb-s2);
+  list-style: none;
+  display: grid;
+  gap: var(--pb-s1);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--pb-bg);
+  border-radius: var(--pb-r2);
+  box-shadow: var(--pb-raise), 0 16px 40px var(--pb-float);
+  transform-origin: top left;
+  animation: pb-dropdown-in var(--pb-t-med) var(--pb-ease-out);
+}
+.pb-dropdown__list--up { transform-origin: bottom left; }
+.pb-dropdown__opt {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--pb-s4);
+  border-radius: var(--pb-r1);
+  color: var(--pb-text);
+  font-size: var(--pb-fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pb-dropdown__list--raised .pb-dropdown__opt { font-weight: 700; }
+.pb-dropdown__opt.is-active { background: var(--pb-accent-soft); }
+.pb-dropdown__opt[aria-selected="true"] { color: var(--pb-accent); box-shadow: var(--pb-inset-sm); }
+.pb-dropdown__opt[aria-disabled="true"] { color: var(--pb-faint); cursor: not-allowed; }
+
+@keyframes pb-dropdown-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pb-dropdown__list { animation-duration: 1ms; }
+  .pb-dropdown__btn, .pb-dropdown__chevron { transition-duration: 1ms; }
+}

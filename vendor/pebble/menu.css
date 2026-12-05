@@ -1,0 +1,66 @@
+/* =====================================================================
+   PEBBLE – popover menu (account menu, "more" menu)
+   A raised panel that opens under its trigger. Everything inside stays within the panel's padding: the single column
+   is minmax(0, 1fr), so a wide control (a segmented control, a long button label) wraps or shrinks instead of pushing
+   past the edge. The panel scrolls when the screen is short.
+
+     <div class="pb-menu-wrap">
+       <button class="pb-btn" aria-expanded="false" aria-controls="m">…</button>
+       <div class="pb-menu" id="m" hidden>
+         <div class="pb-menu__who"><span class="pb-menu__who-label">Signed in as</span><span class="pb-menu__who-value">me@example.com</span></div>
+         <div class="pb-menu__group" role="group" aria-labelledby="l"><span class="pb-menu__label" id="l">Language</span><div class="pb-seg">…</div></div>
+         <div class="pb-menu__section"><a class="pb-btn pb-btn--ghost" href="…">…</a></div>
+       </div>
+     </div>
+   Opening, closing, Escape and focus return are the app's job (toggle `hidden` and aria-expanded).
+   ===================================================================== */
+
+.pb-menu-wrap { position: relative; }
+
+.pb-menu {
+  position: absolute;
+  top: calc(100% + var(--pb-s2));
+  right: 0;
+  z-index: 40;
+  width: min(340px, calc(100vw - 32px));
+  max-height: calc(100vh - 88px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--pb-s4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pb-s4);
+  background: var(--pb-bg);
+  border-radius: var(--pb-r2);
+  box-shadow: var(--pb-raise), 0 16px 40px var(--pb-float);
+  transform-origin: top right;
+  animation: pb-menu-in var(--pb-t-med) var(--pb-ease-out);
+}
+.pb-menu--start { right: auto; left: 0; transform-origin: top left; }
+.pb-menu[hidden] { display: none; }
+.pb-menu > * { min-width: 0; }
+
+.pb-menu__who { display: grid; gap: 2px; padding-bottom: var(--pb-s3); border-bottom: 1px solid var(--pb-line); }
+.pb-menu__who-label { font-size: var(--pb-fs-xs); color: var(--pb-mute); }
+.pb-menu__who-value { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pb-menu__group { display: grid; gap: var(--pb-s2); }
+.pb-menu__label { font-size: var(--pb-fs-sm); font-weight: 700; color: var(--pb-mute); }
+.pb-menu__section { display: grid; gap: var(--pb-s2); padding-top: var(--pb-s3); border-top: 1px solid var(--pb-line); }
+
+/* Buttons fill the panel; a long label wraps onto a second line instead of overflowing. */
+.pb-menu .pb-btn {
+  width: 100%;
+  height: auto;
+  min-height: var(--pb-tap);
+  padding-block: var(--pb-s2);
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: start;
+  line-height: 1.25;
+}
+
+@keyframes pb-menu-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .pb-menu { animation-duration: 1ms; } }

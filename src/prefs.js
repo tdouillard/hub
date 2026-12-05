@@ -2,7 +2,7 @@
    on the account (user metadata) once signed in, so the apps can follow it. */
 import { normalizeLang } from './i18n.js';
 import { iconSvg } from './icons.js';
-import { refreshSelects } from './select.js';
+import { refreshSelects } from './dropdowns.js';
 
 const LANG_KEY = 'hub.lang';
 const THEME_KEY = 'hub.theme';

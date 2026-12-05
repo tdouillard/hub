@@ -60,6 +60,7 @@
    Buttons: <div class="pb-seg"><button aria-pressed="true">Mouse</button>…</div> */
 .pb-seg {
   display: flex;
+  min-width: 0;
   gap: var(--pb-s1);
   padding: 6px;
   border-radius: var(--pb-r2);
@@ -83,7 +84,7 @@
   white-space: nowrap;
   transition: box-shadow var(--pb-t-fast) var(--pb-ease-out), color var(--pb-t-fast) var(--pb-ease-out);
 }
-.pb-seg > button { flex: 1 1 0; min-width: 0; cursor: pointer; }
+.pb-seg > button { flex: 1 1 0; min-width: 0; overflow: hidden; cursor: pointer; }
 .pb-seg input:checked + span,
 .pb-seg > button[aria-pressed="true"],
 .pb-seg > button[aria-checked="true"],

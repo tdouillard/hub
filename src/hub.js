@@ -342,7 +342,7 @@ function onAction(e) {
 function bindEvents() {
   $('#menu-btn').addEventListener('click', () => setMenu($('#menu').hidden));
   document.addEventListener('click', (e) => {
-    if (!$('#menu').hidden && !e.target.closest('.menu-wrap')) setMenu(false);
+    if (!$('#menu').hidden && !e.target.closest('.pb-menu-wrap')) setMenu(false);
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !$('#menu').hidden) { setMenu(false); $('#menu-btn').focus(); }
