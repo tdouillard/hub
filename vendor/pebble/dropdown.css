@@ -2,11 +2,9 @@
    PEBBLE – dropdown (behaviour: pebble/src/dropdown.js)
    A rounded replacement for the list of a native <select>. The button looks like the control it replaces (a sunken
    well like .pb-select, or a raised button); the list is a raised panel whose chosen option sinks in.
-   Markup produced by initDropdowns():
-     <span class="pb-dropdown [pb-dropdown--raised]">
-       <select class="pb-select pb-select--native">…</select>        (hidden, still holds the value)
-       <button class="pb-dropdown__btn">…label…chevron</button>
-     </span>
+   Markup produced by initDropdowns() (nothing is moved or wrapped):
+     <select class="pb-select pb-select--native">…</select>           (hidden, still holds the value)
+     <button class="pb-dropdown [pb-dropdown--raised] [pb-dropdown--block]">label + chevron</button>
      <ul class="pb-dropdown__list" role="listbox"><li class="pb-dropdown__opt" role="option">…</li></ul>
    ===================================================================== */
 
@@ -21,16 +19,12 @@
   pointer-events: none;
 }
 
-.pb-dropdown { position: relative; display: inline-flex; min-width: 0; max-width: 100%; vertical-align: middle; }
-.pb-dropdown > .pb-select { width: auto; }
-.pb-dropdown--block { display: flex; width: 100%; }
-
-.pb-dropdown__btn {
+.pb-dropdown {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--pb-s2);
-  width: 100%;
+  max-width: 100%;
   min-width: 0;
   min-height: var(--pb-tap);
   padding: 0 var(--pb-s3);
@@ -43,9 +37,12 @@
   font-weight: 600;
   text-align: start;
   white-space: nowrap;
+  vertical-align: middle;
   cursor: pointer;
   transition: box-shadow var(--pb-t-fast) var(--pb-ease-out), color var(--pb-t-fast) var(--pb-ease-out);
 }
+/* The select filled its container: so does the button. */
+.pb-dropdown--block { display: flex; width: 100%; }
 .pb-dropdown__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pb-dropdown__chevron {
   --pb-icon-size: 16px;
@@ -57,15 +54,15 @@
   transition: transform var(--pb-t-fast) var(--pb-ease-out), color var(--pb-t-fast) var(--pb-ease-out);
 }
 .pb-dropdown__chevron > svg { width: 100%; height: 100%; }
-.pb-dropdown__btn[aria-expanded="true"] { color: var(--pb-accent); box-shadow: var(--pb-inset), 0 0 0 2px var(--pb-accent-soft); }
-.pb-dropdown__btn[aria-expanded="true"] .pb-dropdown__chevron { color: var(--pb-accent); transform: rotate(180deg); }
-.pb-dropdown__btn:disabled { color: var(--pb-faint); cursor: not-allowed; }
-.pb-dropdown__btn:focus-visible { outline: 2px solid var(--pb-accent); outline-offset: 2px; }
-@media (hover: hover) { .pb-dropdown__btn:hover:not(:disabled) { color: var(--pb-accent); } }
+.pb-dropdown[aria-expanded="true"] { color: var(--pb-accent); box-shadow: var(--pb-inset), 0 0 0 2px var(--pb-accent-soft); }
+.pb-dropdown[aria-expanded="true"] .pb-dropdown__chevron { color: var(--pb-accent); transform: rotate(180deg); }
+.pb-dropdown:disabled { color: var(--pb-faint); cursor: not-allowed; }
+.pb-dropdown:focus-visible { outline: 2px solid var(--pb-accent); outline-offset: 2px; }
+@media (hover: hover) { .pb-dropdown:hover:not(:disabled) { color: var(--pb-accent); } }
 
 /* Raised variant: for toolbars and table cells, where a sunken well would read as a text field. */
-.pb-dropdown--raised .pb-dropdown__btn { padding: 0 var(--pb-s4); font-size: var(--pb-fs-sm); font-weight: 700; box-shadow: var(--pb-raise-sm); }
-.pb-dropdown--raised .pb-dropdown__btn[aria-expanded="true"] { box-shadow: var(--pb-inset); }
+.pb-dropdown--raised { padding: 0 var(--pb-s4); font-size: var(--pb-fs-sm); font-weight: 700; box-shadow: var(--pb-raise-sm); }
+.pb-dropdown--raised[aria-expanded="true"] { box-shadow: var(--pb-inset); }
 
 /* The list. position: fixed, placed by the script; attached to <body> (or the enclosing <dialog>). */
 .pb-dropdown__list {
@@ -108,5 +105,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .pb-dropdown__list { animation-duration: 1ms; }
-  .pb-dropdown__btn, .pb-dropdown__chevron { transition-duration: 1ms; }
+  .pb-dropdown, .pb-dropdown__chevron { transition-duration: 1ms; }
 }

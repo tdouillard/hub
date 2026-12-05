@@ -3,7 +3,8 @@ import { fakeHub } from './fake-hub.js';
 
 const ADMIN = { alpha: 'member', beta: 'member', platform: 'admin' };
 const APP_ACCESS = '#access-apps [data-app="alpha"] .app-access';
-const dropdownOf = (page, selector) => page.locator(selector).locator('xpath=ancestor::span[contains(@class,"pb-dropdown")][1]');
+/* The dropdown button: the sibling right after the (hidden) native select. */
+const dropdownOf = (page, selector) => page.locator(selector).locator('xpath=following-sibling::button[contains(@class,"pb-dropdown")][1]');
 
 /* ----- account menu: every control stays inside the menu's padding, whatever the language and width ----- */
 
@@ -47,7 +48,7 @@ test('the account menu scrolls instead of leaving the screen on a short viewport
 test('a select opens a rounded listbox; picking an option changes the native value and fires change', async ({ page }) => {
   const db = await fakeHub(page, { session: true, access: ADMIN });
   await page.goto('/admin/');
-  const button = dropdownOf(page, APP_ACCESS).locator('.pb-dropdown__btn');
+  const button = dropdownOf(page, APP_ACCESS);
   await expect(button).toBeVisible();
   await expect(button).toHaveAttribute('aria-expanded', 'false');
   await button.click();
@@ -68,7 +69,7 @@ test('a select opens a rounded listbox; picking an option changes the native val
 test('the listbox is not clipped by the table and closes on Escape and an outside press, and follows its button when the page scrolls', async ({ page }) => {
   await fakeHub(page, { session: true, access: ADMIN });
   await page.goto('/admin/');
-  const button = dropdownOf(page, APP_ACCESS).locator('.pb-dropdown__btn');
+  const button = dropdownOf(page, APP_ACCESS);
   await button.click();
   const list = page.locator('.pb-dropdown__list');
   const parent = await list.evaluate((el) => el.parentElement.tagName);
@@ -96,7 +97,7 @@ test('the listbox is not clipped by the table and closes on Escape and an outsid
 test('keyboard: arrows move, Enter chooses, type-ahead jumps, and the native select follows', async ({ page }) => {
   await fakeHub(page, { session: true, access: ADMIN });
   await page.goto('/admin/');
-  const button = dropdownOf(page, APP_ACCESS).locator('.pb-dropdown__btn');
+  const button = dropdownOf(page, APP_ACCESS);
   await expect(page.locator(APP_ACCESS)).toHaveValue('deny');
   await button.focus();
   await page.keyboard.press('ArrowDown');
@@ -115,7 +116,7 @@ test('keyboard: arrows move, Enter chooses, type-ahead jumps, and the native sel
 test('the language select on the sign-in page is a dropdown too and follows the language', async ({ page }) => {
   await fakeHub(page, { access: ADMIN });
   await page.goto('/');
-  const button = dropdownOf(page, '#lang-select').locator('.pb-dropdown__btn');
+  const button = dropdownOf(page, '#lang-select');
   await expect(button).toContainText('EN');
   await button.click();
   await page.locator('.pb-dropdown__list').getByRole('option', { name: 'FR' }).click();
@@ -127,7 +128,7 @@ test('a listbox near the bottom of the screen opens upwards and stays on screen'
   await page.setViewportSize({ width: 1280, height: 260 });
   await fakeHub(page, { session: true, access: ADMIN });
   await page.goto('/admin/');
-  const button = dropdownOf(page, APP_ACCESS).locator('.pb-dropdown__btn');
+  const button = dropdownOf(page, APP_ACCESS);
   await button.scrollIntoViewIfNeeded();
   await button.click();
   const box = await page.locator('.pb-dropdown__list').boundingBox();
@@ -140,7 +141,7 @@ test('the dropdown works in the dark theme at 375px without horizontal scroll', 
   await page.addInitScript(() => localStorage.setItem('hub.theme', 'dark'));
   await fakeHub(page, { session: true, access: ADMIN });
   await page.goto('/admin/');
-  await dropdownOf(page, APP_ACCESS).locator('.pb-dropdown__btn').click();
+  await dropdownOf(page, APP_ACCESS).click();
   const box = await page.locator('.pb-dropdown__list').boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(375);

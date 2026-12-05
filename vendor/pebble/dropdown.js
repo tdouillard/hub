@@ -1,8 +1,10 @@
 /* Pebble dropdown: a rounded, neumorphic replacement for the list of a native <select>.
 
    The browser draws the list of a native <select> itself, so it cannot be rounded, themed or animated. Each enhanced
-   <select> keeps living in the page (hidden, and still the source of truth: its value, its `change` event, forms,
-   frameworks that bind to it, test tools). A button and a listbox are drawn on top of it.
+   <select> stays exactly where it is (hidden, and still the source of truth: its value, its `change` event, forms,
+   frameworks that bind to it, test tools); a button is inserted right after it and a listbox is drawn on demand.
+   Nothing is moved or wrapped, so frameworks that own the DOM (React, Vue, Alpine) keep working when they add, move
+   or remove the select: the button follows.
 
    Plain JavaScript on purpose: no imports and no build step, so a site without a bundler can load this file as is
    (<script type="module">) after copying it from the package. Styles: pebble/src/css/dropdown.css (part of styles.css).
@@ -21,6 +23,8 @@ const MAX_LIST_HEIGHT = 288;
 
 let counter = 0;
 let current = null; // the open list: { select, button, list, options, active }
+const buttonFor = new WeakMap(); // select -> its button
+const selectFor = new WeakMap(); // button -> its select
 let started = false;
 
 /* ---------- pure helpers (exported for tests) ---------- */
@@ -55,8 +59,7 @@ function labelOf(select) {
   copy.querySelectorAll('select, .pb-dropdown').forEach((el) => el.remove());
   return copy.textContent.replace(/\s+/g, ' ').trim();
 }
-const wrapOf = (select) => select.closest('.pb-dropdown');
-const buttonOf = (select) => wrapOf(select)?.querySelector('.pb-dropdown__btn') ?? null;
+const buttonOf = (select) => buttonFor.get(select) ?? null;
 
 /* Shows the selected option on the button; mirrors the disabled state and the accessible name. */
 function sync(select) {
@@ -106,29 +109,30 @@ function watch(select) {
 export function enhanceDropdown(select, { variant = 'well' } = {}) {
   if (!select || select.dataset.pbEnhanced) return;
   select.dataset.pbEnhanced = '1';
-  /* The wrapper takes over the select's place in the layout: full width when the select filled its container, and the
-     same flex sizing inside a flex row. Measured before the select is moved. */
+  /* The button takes over the select's place in the layout: full width when the select filled its container, and the
+     same flex sizing inside a flex row. Measured before the select is hidden. */
   const parent = select.parentElement;
   const own = getComputedStyle(select);
   const host = getComputedStyle(parent);
   const inner = parent.clientWidth - parseFloat(host.paddingLeft || '0') - parseFloat(host.paddingRight || '0');
   const block = select.offsetWidth > 0 && Math.abs(select.offsetWidth - inner) <= 2;
-  const wrap = document.createElement('span');
-  wrap.className = `pb-dropdown${variant === 'raised' ? ' pb-dropdown--raised' : ''}${block ? ' pb-dropdown--block' : ''}`;
-  if (/flex/.test(host.display) && own.flexGrow !== '0') wrap.style.setProperty('flex', own.flex);
-  select.before(wrap);
-  wrap.append(select);
-  select.classList.add('pb-select--native');
-  select.tabIndex = -1;
-  select.setAttribute('aria-hidden', 'true');
 
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'pb-dropdown__btn';
+  button.className = `pb-dropdown${variant === 'raised' ? ' pb-dropdown--raised' : ''}${block ? ' pb-dropdown--block' : ''}`;
   button.setAttribute('aria-haspopup', 'listbox');
   button.setAttribute('aria-expanded', 'false');
   button.innerHTML = `<span class="pb-dropdown__label"></span><span class="pb-dropdown__chevron">${CHEVRON}</span>`;
-  wrap.append(button);
+  if (/flex/.test(host.display) && own.flexGrow !== '0') button.style.setProperty('flex', own.flex);
+
+  select.classList.add('pb-select--native');
+  select.tabIndex = -1;
+  select.setAttribute('aria-hidden', 'true');
+  select.after(button);
+  buttonFor.set(select, button);
+  selectFor.set(button, select);
+  /* A <label for> click focuses the (hidden) select: pass the focus on to the visible control. */
+  select.addEventListener('focus', () => button.focus());
   watch(select);
   sync(select);
 }
@@ -208,7 +212,7 @@ function open(select) {
   const id = `pb-dd-${++counter}`;
   const list = document.createElement('ul');
   list.className = 'pb-dropdown__list';
-  if (wrapOf(select).classList.contains('pb-dropdown--raised')) list.classList.add('pb-dropdown__list--raised');
+  if (button.classList.contains('pb-dropdown--raised')) list.classList.add('pb-dropdown__list--raised');
   list.id = id;
   list.setAttribute('role', 'listbox');
   const name = labelOf(select);
@@ -237,9 +241,10 @@ function open(select) {
 }
 
 function onKeydown(event) {
-  const button = event.target.closest?.('.pb-dropdown__btn');
+  const button = event.target.closest?.('.pb-dropdown');
   if (!button) return;
-  const select = wrapOf(button).querySelector('select');
+  const select = selectFor.get(button);
+  if (!select) return;
   const { key } = event;
   if (current?.button !== button) {
     if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(key)) { event.preventDefault(); open(select); }
@@ -260,8 +265,8 @@ function onKeydown(event) {
 }
 
 function onClick(event) {
-  const button = event.target.closest?.('.pb-dropdown__btn');
-  if (button) { open(wrapOf(button).querySelector('select')); return; }
+  const button = event.target.closest?.('.pb-dropdown');
+  if (button) { const select = selectFor.get(button); if (select) open(select); return; }
   const option = event.target.closest?.('.pb-dropdown__opt');
   if (option && current?.list.contains(option)) choose(Number(option.dataset.index));
 }
@@ -277,7 +282,7 @@ function listen() {
     if (option && current?.list.contains(option) && option.getAttribute('aria-disabled') !== 'true') setActive(Number(option.dataset.index));
   });
   document.addEventListener('pointerdown', (e) => {
-    if (current && !e.target.closest?.('.pb-dropdown__list') && !e.target.closest?.('.pb-dropdown__btn')) close();
+    if (current && !e.target.closest?.('.pb-dropdown__list') && !e.target.closest?.('.pb-dropdown')) close();
   });
   window.addEventListener('resize', () => close());
   /* Scrolling that moves the button (the page, or a container holding it) moves the list with it; the list closes only
@@ -296,15 +301,22 @@ export function initDropdowns({ selector = DEFAULT_SELECTOR, variant = 'well', r
   listen();
   const enhance = (el) => enhanceDropdown(el, { variant });
   root.querySelectorAll(selector).forEach(enhance);
+  const enhancedIn = (node) => [node, ...(node.querySelectorAll?.('select') ?? [])].filter((el) => buttonFor.has(el));
   const observer = new MutationObserver((records) => {
     if (current && !current.select.isConnected) close();
+    const removed = new Set();
     for (const record of records) {
       record.addedNodes.forEach((node) => {
         if (node.nodeType !== 1) return;
         if (node.matches?.(selector)) enhance(node);
         node.querySelectorAll?.(selector).forEach(enhance);
+        /* A select that was removed and put back (a framework moving it): its button comes back with it. */
+        enhancedIn(node).forEach((el) => { const b = buttonFor.get(el); if (!b.isConnected) el.after(b); });
       });
+      record.removedNodes.forEach((node) => { if (node.nodeType === 1) enhancedIn(node).forEach((el) => removed.add(el)); });
     }
+    /* A select that is gone for good takes its button with it. */
+    removed.forEach((el) => { if (!el.isConnected) buttonFor.get(el)?.remove(); });
   });
   observer.observe(root === document ? document.body : root, { childList: true, subtree: true });
   return () => observer.disconnect();
