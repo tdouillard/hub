@@ -40,6 +40,11 @@
 
       <section class="card status" aria-labelledby="status-head">
         <h2 class="status__head" id="status-head" data-i18n="statusTitle">Your access</h2>
+        <div class="notice" data-catalog-error role="status" hidden>
+          <span data-icon="alert"></span>
+          <span class="notice__text" data-i18n="catalogErr">Can't load the list of apps. Try again.</span>
+          <button class="btn btn--sm" type="button" data-action="retry-catalog" data-i18n="retry">Retry</button>
+        </div>
         <div id="status-list"></div>
       </section>
     </div>
@@ -108,6 +113,11 @@
           <p class="section__sub" data-i18n="appsSub">These use your hub sign-in.</p>
         </div>
       </div>
+      <div class="notice" data-catalog-error role="status" hidden>
+        <span data-icon="alert"></span>
+        <span class="notice__text" data-i18n="catalogErr">Can't load the list of apps. Try again.</span>
+        <button class="btn btn--sm" type="button" data-action="retry-catalog" data-i18n="retry">Retry</button>
+      </div>
       <div class="notice" id="offline" role="status" hidden>
         <span data-icon="alert"></span>
         <span class="notice__text" data-i18n="offline">Can't reach the sign-in service.</span>
@@ -136,7 +146,7 @@
 <!-- ===================== DIALOGS ===================== -->
 <dialog class="sheet" id="dlg-signout" aria-labelledby="so-title">
   <h2 class="sheet__title" id="so-title" data-i18n="confirmTitle">Sign out of all apps?</h2>
-  <p class="sheet__body" data-i18n="confirmBody">You will be signed out of Expenses and Library on this device.</p>
+  <p class="sheet__body" data-i18n="confirmBody">You will be signed out of every app on this device.</p>
   <div class="sheet__actions">
     <button class="btn" type="button" data-action="close-dialog" data-i18n="cancel">Cancel</button>
     <button class="btn btn--danger-fill" type="button" data-action="signout" data-i18n="signOut">Sign out</button>
@@ -148,8 +158,7 @@
   <div class="sheet__form">
     <p class="sheet__body" id="del-body" data-i18n="delBody">This permanently deletes:</p>
     <ul class="sheet__list">
-      <li data-i18n="delItemExpenses">Your access to Expenses</li>
-      <li data-i18n="delItemLibrary">Your books and collections in Library</li>
+      <li data-i18n="delItemApps">Your access to every app and the data you stored in them</li>
       <li data-i18n="delItemPhoto">Your profile photo</li>
     </ul>
     <p class="sheet__body" data-i18n="delWarn">This cannot be undone.</p>

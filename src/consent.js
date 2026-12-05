@@ -1,5 +1,5 @@
 /* /oauth/consent: Supabase sends the browser here to approve or refuse a sign-in request from one of our apps
-   (Expenses, Library). Signed out: the sign-in card first. Then the decision (src/oauthConsent.js). Entry of oauth/consent/index.html. */
+   (any app of the registry). Signed out: the sign-in card first. Then the decision (src/oauthConsent.js). Entry of oauth/consent/index.html. */
 import { HubAuth } from './auth.js';
 import { appAccessOf } from './appAccess.js';
 import { createT, applyI18n, normalizeLang } from './i18n.js';
@@ -8,6 +8,7 @@ import { initialLang, initialTheme, saveLang, saveTheme, paintPrefs, bindPrefs }
 import { resolveSession } from './session.js';
 import { mountSignIn } from './signinView.js';
 import { parseAuthorizationId, runConsent } from './oauthConsent.js';
+import { appById, localized, fetchRegistry } from './registry.js';
 
 const $ = (sel) => document.querySelector(sel);
 const cfg = window.HUB_CONFIG;
@@ -25,7 +26,10 @@ const state = {
 };
 let translate = createT(state.lang);
 const t = (key, vars) => translate(key, vars);
-const appName = (appId) => (appId ? t('app_' + appId) : '');
+const appName = (appId) => {
+  const app = appId ? appById(state.config?.apps, appId) : null;
+  return app ? localized(app.name, state.lang, app.id) : '';
+};
 
 /* ---------- screens ---------- */
 
@@ -167,9 +171,15 @@ function adoptLanguage(user) {
 
 /* ---------- start ---------- */
 
+/* The registry (apps.json) is needed to decide: without it the page can only offer a retry. */
+async function loadApps() {
+  const registry = await fetchRegistry();
+  if (!registry) return showError('catalogErr', loadApps);
+  state.config = { ...cfg, apps: registry.apps };
+  resume();
+}
+
 async function start() {
-  const catalog = await (await fetch(new URL('../apps.json', import.meta.url))).json();
-  state.config = { ...cfg, apps: catalog.apps };
   bindPrefs({ onLang: setLang, onTheme: setTheme });
   state.signin = mountSignIn($('#signin-slot'), {
     client,
@@ -182,7 +192,7 @@ async function start() {
     showError('consentBad', null);
     return;
   }
-  resume();
+  loadApps();
 }
 
 if (!document.documentElement.hasAttribute('data-framed')) {

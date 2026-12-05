@@ -7,6 +7,7 @@ import { esc, initials, toast } from './ui.js';
 import { initialLang, initialTheme, saveLang, saveTheme, paintPrefs, bindPrefs } from './prefs.js';
 import { resolveSession } from './session.js';
 import { mountSignIn } from './signinView.js';
+import { localized, fetchRegistry } from './registry.js';
 
 const GITHUB = 'https://github.com/tdouillard/';
 const $ = (sel) => document.querySelector(sel);
@@ -22,13 +23,16 @@ const state = {
   access: null,          // app_access from the token; null while not known yet (skeleton badges)
   offline: false,        // sign-in service unreachable: home shows the notice, tiles still work
   filter: 'all',
-  catalog: { apps: [], projects: [] },
+  catalog: { apps: [], projects: [] }, // apps.json
+  catalogError: false,                 // apps.json could not be loaded: the lists are empty
   signin: null,
 };
 let translate = createT(state.lang);
 const t = (key, vars) => translate(key, vars);
 
 const host = (url) => { try { return new URL(url).host; } catch { return ''; } };
+const nameOf = (item) => localized(item.name, state.lang, item.id);
+const descriptionOf = (item) => localized(item.description, state.lang, item.id);
 
 /* ---------- rendering ---------- */
 
@@ -48,7 +52,7 @@ function renderStatus() {
     <div class="status__row">
       <span class="icon-tile">${iconSvg(app.icon)}</span>
       <div class="od-fill">
-        <span class="status__name od-truncate">${esc(t('app_' + app.id))}</span>
+        <span class="status__name od-truncate">${esc(nameOf(app))}</span>
         <span class="status__note od-truncate">${esc(state.access ? host(app.url) : t('stNote'))}</span>
       </div>
       ${state.access ? accessBadge(app.id) : ''}
@@ -56,10 +60,10 @@ function renderStatus() {
 }
 
 function appCard(app) {
-  const name = t('app_' + app.id);
+  const name = nameOf(app);
   const allowed = Boolean(state.access && hasApp(state.access, app.id));
   const denied = Boolean(state.access) && !allowed;
-  const description = denied ? t('noAccessHelp', { app: name }) : t('d_' + app.id);
+  const description = denied ? t('noAccessHelp', { app: name }) : descriptionOf(app);
   const open = allowed
     ? `<a class="btn btn--primary" href="${esc(app.url)}">${iconSvg('external')}<span>${esc(t('openApp', { app: name }))}</span></a>`
     : '';
@@ -82,22 +86,23 @@ function appCard(app) {
 
 /* Projects without a GitHub Pages site (url null) get the Code link only. */
 function projectCard(p) {
+  const name = nameOf(p);
   const open = p.url
-    ? `<a class="btn btn--sm" href="${esc(p.url)}" aria-label="${esc(t('openApp', { app: p.name }))}">${iconSvg('external')}<span>${esc(t('open'))}</span></a>`
+    ? `<a class="btn btn--sm" href="${esc(p.url)}" aria-label="${esc(t('openApp', { app: name }))}">${iconSvg('external')}<span>${esc(t('open'))}</span></a>`
     : '';
   return `
     <article class="card project" aria-labelledby="p-${esc(p.id)}">
       <div class="project__head">
         <span class="icon-tile">${iconSvg(p.icon)}</span>
         <div class="od-fill">
-          <h3 class="project__name od-truncate" id="p-${esc(p.id)}">${esc(p.name)}</h3>
+          <h3 class="project__name od-truncate" id="p-${esc(p.id)}">${esc(name)}</h3>
           <span class="tag">${esc(t(p.kind))}</span>
         </div>
       </div>
-      <p class="project__desc od-clamp-2 od-lines-2">${esc(t('d_' + p.id))}</p>
+      <p class="project__desc od-clamp-2 od-lines-2">${esc(descriptionOf(p))}</p>
       <div class="project__actions">
         ${open}
-        <a class="btn btn--ghost btn--sm" href="${GITHUB}${esc(p.repo)}" target="_blank" rel="noopener" aria-label="${esc(t('codeOf', { app: p.name }))}">${iconSvg('code')}<span>${esc(t('code'))}</span></a>
+        <a class="btn btn--ghost btn--sm" href="${GITHUB}${esc(p.repo)}" target="_blank" rel="noopener" aria-label="${esc(t('codeOf', { app: name }))}">${iconSvg('code')}<span>${esc(t('code'))}</span></a>
       </div>
     </article>`;
 }
@@ -135,6 +140,7 @@ function renderAll() {
   if (state.view === 'signin') renderStatus();
   if (state.view === 'home') renderHome();
   $('#offline').hidden = !(state.view === 'home' && state.offline);
+  $$('[data-catalog-error]').forEach((el) => { el.hidden = !state.catalogError; });
 }
 
 /* ---------- preferences ---------- */
@@ -146,7 +152,7 @@ function setLang(value, { remote = true } = {}) {
   translate = createT(lang);
   saveLang(lang);
   renderAll();
-  // Saved on the account too, so Expenses and Library follow the choice.
+  // Saved on the account too, so every app follows the choice.
   if (remote && client.session) client.updateUser({ data: { language: lang } }).catch(() => {});
 }
 
@@ -211,6 +217,19 @@ async function retry() {
   } finally {
     btn.disabled = false;
   }
+}
+
+/* ---------- the registry (apps.json: the apps and projects) ---------- */
+
+async function loadCatalog() {
+  const registry = await fetchRegistry();
+  state.catalogError = !registry;
+  state.catalog = registry ?? { apps: [], projects: [] };
+}
+
+async function retryCatalog() {
+  await loadCatalog();
+  renderAll();
 }
 
 /* ---------- menu ---------- */
@@ -310,6 +329,7 @@ function onAction(e) {
     case 'ask-delete': setMenu(false); openDelete(); break;
     case 'delete': deleteAccount(); break;
     case 'retry': retry(); break;
+    case 'retry-catalog': retryCatalog(); break;
     case 'close-dialog': {
       const dialog = el.closest('dialog');
       dialog.close();
@@ -337,8 +357,7 @@ function bindEvents() {
 /* ---------- start ---------- */
 
 async function start() {
-  const res = await fetch(new URL('../apps.json', import.meta.url));
-  state.catalog = await res.json();
+  await loadCatalog();
   state.signin = mountSignIn($('#signin-slot'), { client, t, onSignedIn: () => enterHome(t('toastIn')) });
   bindEvents();
 

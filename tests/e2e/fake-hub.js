@@ -1,16 +1,10 @@
-/* In-memory fake of the Supabase endpoints the hub calls (GoTrue, OAuth server, Storage, the account RPC).
-   Installed with page.route, so no request ever reaches the real project. Unknown requests get 404 and are logged.
-   The real config.js is served with the placeholder OAuth client ids replaced by test ids. */
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+/* In-memory fake of the Supabase endpoints the hub calls (GoTrue, OAuth server, Storage, the account RPC), and of
+   apps.json (the registry, see tests/fixtures/registry.js). Installed with page.route, so no request ever reaches
+   the real project. Unknown requests get 404 and are logged. */
+import { TEST_REGISTRY, ALPHA, BETA } from '../fixtures/registry.js';
 
 export const SUPABASE = 'https://mjmgvomutmbvrkipszlv.supabase.co';
-export const TEST_CLIENTS = { expenses: 'client-expenses', library: 'client-library' };
-export const APP_EXPENSES = 'https://expenses.tdouillard.fr';
-export const APP_LIBRARY = 'https://library.tdouillard.fr';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const b64url = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
 /* Unsigned token: the hub only reads its payload (RLS enforces access in the database). */
 export const fakeToken = (payload) => `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url(payload)}.fake`;
@@ -18,17 +12,19 @@ export const fakeToken = (payload) => `${b64url({ alg: 'HS256', typ: 'JWT' })}.$
 export const PASSWORD = 'correct-password';
 
 /* Options:
-   access        app_access claim of the user's token
-   email         the user
-   language      user_metadata.language stored on the account
-   factors       TOTP factors on the account, e.g. [{ id: 'f1', factor_type: 'totp', status: 'verified' }]
-   session       true: the browser already has a hub session (stored before the page loads)
-   refresh       'ok' | 'rejected' (refresh token refused) | 'offline' (network down)
-   signinOffline true: the password sign-in cannot reach the server
-   authorization the pending OAuth authorization for /oauth/consent (see consent.spec.js) */
+   access          app_access claim of the user's token
+   email           the user
+   language        user_metadata.language stored on the account
+   factors         TOTP factors on the account, e.g. [{ id: 'f1', factor_type: 'totp', status: 'verified' }]
+   session         true: the browser already has a hub session (stored before the page loads)
+   refresh         'ok' | 'rejected' (refresh token refused) | 'offline' (network down)
+   signinOffline   true: the password sign-in cannot reach the server
+   authorization   the pending OAuth authorization for /oauth/consent (see authorization() below)
+   registry        the apps.json served to the page (default: the test registry)
+   catalogFailures how many requests for apps.json fail before one succeeds (default 0) */
 export async function fakeHub(page, options = {}) {
   const {
-    access = { expenses: 'member', library: 'member' },
+    access = { [ALPHA.id]: 'member', [BETA.id]: 'member' },
     email = 'me@example.com',
     language,
     factors = [],
@@ -36,6 +32,8 @@ export async function fakeHub(page, options = {}) {
     refresh = 'ok',
     signinOffline = false,
     authorization = null,
+    registry = TEST_REGISTRY,
+    catalogFailures = 0,
   } = options;
 
   const db = {
@@ -61,17 +59,19 @@ export async function fakeHub(page, options = {}) {
     user: user(),
   });
 
-  /* The config served to the page: the real file, with test client ids in place of the configured ones. */
-  await page.route('**/config.js', async (route) => {
-    const source = readFileSync(join(ROOT, 'config.js'), 'utf8')
-      .replace(/(\bexpenses:\s*)"[^"]*"/, `$1"${TEST_CLIENTS.expenses}"`)
-      .replace(/(\blibrary:\s*)"[^"]*"/, `$1"${TEST_CLIENTS.library}"`);
-    await route.fulfill({ status: 200, contentType: 'text/javascript', body: source });
+  /* The registry the page loads. Some requests can be made to fail, to test the notice and Retry. */
+  let failures = catalogFailures;
+  await page.route('**/apps.json', (route) => {
+    if (failures > 0) {
+      failures -= 1;
+      return route.abort('internetdisconnected');
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(registry) });
   });
 
-  /* Apps the consent page may send the browser to: answered by a stub, so the navigation can be asserted. */
-  for (const origin of [APP_EXPENSES, APP_LIBRARY]) {
-    await page.route(`${origin}/**`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>app stub</p>' }));
+  /* The apps the consent page may send the browser to: answered by a stub, so the navigation can be asserted. */
+  for (const app of registry.apps) {
+    await page.route(`${new URL(app.url).origin}/**`, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<p>app stub</p>' }));
   }
 
   if (session) {
@@ -160,20 +160,23 @@ export async function signIn(page, { email = 'me@example.com', password = PASSWO
   await page.click('#signin-slot [data-role="submit"]');
 }
 
-/* Consent-page authorization for the test clients. */
-export function authorization({ clientId = 'client-expenses', app = 'expenses', id = 'auth-0001-abcdef' } = {}) {
-  const redirectUri = `${app === 'library' ? APP_LIBRARY : APP_EXPENSES}/auth/callback`;
+/* The redirect URL of an app's callback, with an optional query (e.g. '?code=x'). */
+export const callbackOf = (app, query = '') => new URL(`/auth/callback${query}`, app.url).href;
+
+/* Pending OAuth authorization for /oauth/consent, for one app of the registry (default: the first test app). */
+export function authorization({ app = ALPHA, clientId = app.oauthClientId, id = 'auth-0001-abcdef' } = {}) {
+  const redirectUri = callbackOf(app);
   return {
     details: {
       authorization_id: id,
       redirect_uri: redirectUri,
-      client: { id: clientId, name: app, uri: redirectUri, logo_uri: '' },
+      client: { id: clientId, name: app.id, uri: app.url, logo_uri: '' },
       user: { id: 'u1', email: 'me@example.com' },
       scope: 'openid',
     },
     redirects: {
-      approve: `${redirectUri}?code=test-code`,
-      deny: `${redirectUri}?error=access_denied`,
+      approve: callbackOf(app, '?code=test-code'),
+      deny: callbackOf(app, '?error=access_denied'),
     },
   };
 }

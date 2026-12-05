@@ -14,11 +14,11 @@ test.describe('375 px wide (phone)', () => {
   });
 
   test('the launcher does not scroll sideways, with every tile and the menu open', async ({ page }) => {
-    await fakeHub(page, { access: { expenses: 'member', library: 'admin', platform: 'admin' } });
+    await fakeHub(page, { access: { alpha: 'member', beta: 'admin', platform: 'admin' } });
     await page.goto('/');
     await signIn(page);
     await expect(page.locator('#apps article.app')).toHaveCount(2);
-    await expect(page.locator('#projects article.project')).toHaveCount(9);
+    await expect(page.locator('#projects article.project')).toHaveCount(4);
     expect(await noHorizontalScroll(page)).toBe(true);
     await page.click('#menu-btn');
     await expect(page.locator('#menu')).toBeVisible();
@@ -37,7 +37,7 @@ test.describe('375 px wide (phone)', () => {
 });
 
 test('dark theme: the page background follows the Pebble dark token', async ({ page }) => {
-  await fakeHub(page, { session: true, access: { expenses: 'member' } });
+  await fakeHub(page, { session: true, access: { alpha: 'member' } });
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
   await expect(page.locator('#view-home')).toBeVisible();
@@ -60,7 +60,7 @@ test('the page loads with no console error and no content-security violation', a
   const problems = [];
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text()); });
-  await fakeHub(page, { session: true, access: { expenses: 'member' } });
+  await fakeHub(page, { session: true, access: { alpha: 'member' } });
   await page.goto('/');
   await expect(page.locator('#view-home')).toBeVisible();
   await expect(page.locator('#apps article.app').first()).toBeVisible();

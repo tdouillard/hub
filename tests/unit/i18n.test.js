@@ -36,8 +36,8 @@ test('no string is empty', () => {
 });
 
 test('createT fills placeholders and falls back to English, then to the key', () => {
-  assert.equal(createT('fr')('openApp', { app: 'Bibliothèque' }), 'Ouvrir Bibliothèque');
-  assert.equal(createT('de')('app_library'), 'Bibliothek');
+  assert.equal(createT('fr')('openApp', { app: 'Bêta' }), 'Ouvrir Bêta');
+  assert.equal(createT('de')('delItemPhoto'), 'Dein Profilfoto');
   assert.equal(createT('xx')('signin'), 'Sign in');
   assert.equal(createT('en')('does_not_exist'), 'does_not_exist');
 });
