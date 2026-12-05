@@ -1,0 +1,6 @@
+node_modules/
+.env
+playwright-report/
+test-results/
+# Design mockup and spec: not part of the published site (the mockup loads Google Fonts)
+docs/

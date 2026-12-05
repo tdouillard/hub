@@ -1,0 +1,119 @@
+/* =====================================================================
+   PEBBLE – display layout diagram, per-screen cards, move bar, charts
+   ===================================================================== */
+
+/* ---------- monitor layout diagram ----------
+   <div class="pb-layout" style="aspect-ratio: W / H">
+     <button class="pb-mon is-primary" style="left:…%;top:…%;width:…%;height:…%"><b>Center</b><span>3 windows</span></button>
+   </div>
+   (positions are computed from the real monitor rectangles; see the React <ScreenLayout>.) */
+.pb-layout { position: relative; width: 100%; margin: var(--pb-s2) 0 0; }
+.pb-mon {
+  position: absolute;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--pb-r1);
+  background: var(--pb-bg);
+  color: var(--pb-text);
+  box-shadow: var(--pb-raise-sm);
+  font-size: var(--pb-fs-xs);
+  line-height: 1.25;
+  text-align: center;
+  overflow: hidden;
+  transition: box-shadow var(--pb-t-fast) var(--pb-ease-out);
+}
+:where(button).pb-mon { cursor: pointer; }
+.pb-mon b { display: block; font-family: var(--pb-font-display); font-weight: 800; font-size: var(--pb-fs-sm); }
+.pb-mon span { display: block; color: var(--pb-mute); }
+.pb-mon.is-primary::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pb-accent);
+}
+.pb-mon.is-target { box-shadow: var(--pb-inset); }
+.pb-mon.is-target span { color: var(--pb-accent); font-weight: 600; }
+.pb-mon.is-current { opacity: 0.7; }
+.pb-mon.is-off { opacity: 0.5; }
+.pb-mon.has-pointer { box-shadow: var(--pb-inset), 0 0 0 2px var(--pb-accent); }
+@media (hover: hover) {
+  :where(button).pb-mon:hover { box-shadow: var(--pb-raise-sm), 0 0 0 2px var(--pb-accent); }
+  :where(button).pb-mon.is-target:hover { box-shadow: var(--pb-inset), 0 0 0 2px var(--pb-accent); }
+}
+.pb-layout__note { margin-top: var(--pb-s3); font-size: var(--pb-fs-xs); color: var(--pb-mute); }
+
+/* Live pointer on a layout diagram */
+.pb-cursor-dot {
+  position: absolute;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid var(--pb-light);
+  border-radius: 50%;
+  background: var(--pb-text);
+  box-shadow: 0 0 0 2px var(--pb-accent);
+  pointer-events: none;
+  transition: left 80ms linear, top 80ms linear;
+}
+
+/* ---------- screens grid ---------- */
+.pb-screens { display: grid; gap: var(--pb-s5); margin-top: var(--pb-s5); }
+@media (min-width: 768px) { .pb-screens { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .pb-screens { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.pb-screens > .pb-card { overflow: hidden; scroll-margin-top: var(--pb-s4); }
+
+/* Brief highlight after jumping to a card */
+.pb-flash { animation: pb-flash 600ms var(--pb-ease-out); }
+@keyframes pb-flash {
+  from { background: var(--pb-accent-soft); }
+  to { background: var(--pb-bg); }
+}
+
+/* ---------- sticky action bar ("Move Chrome to…") ---------- */
+.pb-movebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: var(--pb-s4);
+  padding: var(--pb-s3) var(--pb-s4) var(--pb-s4);
+  border-radius: var(--pb-r2);
+  background: var(--pb-bg);
+  box-shadow: var(--pb-raise), 0 0 0 2px var(--pb-accent);
+}
+.pb-movebar__title { margin-bottom: var(--pb-s2); font-size: var(--pb-fs-sm); }
+.pb-movebar__title b { font-weight: 700; }
+
+/* ---------- line chart ---------- */
+.pb-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pb-s3);
+  margin-bottom: var(--pb-s3);
+}
+.pb-legend { display: flex; gap: var(--pb-s4); font-size: var(--pb-fs-xs); color: var(--pb-mute); }
+.pb-legend i {
+  display: inline-block;
+  width: 18px;
+  height: 0;
+  margin-right: 6px;
+  border-top: 2px solid var(--pb-accent);
+  vertical-align: middle;
+}
+.pb-legend i.is-alt { border-top: 2px dashed var(--pb-warn); }
+.pb-chart { display: block; width: 100%; height: 112px; overflow: visible; }
+.pb-chart__grid { stroke: var(--pb-line); stroke-width: 1; }
+.pb-chart__line { fill: none; stroke: var(--pb-accent); stroke-width: 2; stroke-linejoin: round; }
+.pb-chart__line.is-alt { stroke: var(--pb-warn); stroke-dasharray: 5 4; }
+.pb-chart__area { fill: var(--pb-accent-soft); stroke: none; }

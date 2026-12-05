@@ -1,0 +1,12 @@
+/* Pebble – the whole design system. Import this single file:
+     import "shared-style-lib/pebble/styles.css";
+   or in plain HTML: <link rel="stylesheet" href="…/shared-style-lib/pebble/src/css/index.css"> */
+@import "./tokens.css";
+@import "./base.css";
+@import "./shell.css";
+@import "./surfaces.css";
+@import "./button.css";
+@import "./form.css";
+@import "./screens.css";
+@import "./control.css";
+@import "./feedback.css";

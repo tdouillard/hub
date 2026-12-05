@@ -1,0 +1,156 @@
+/* =====================================================================
+   PEBBLE – buttons and pressable tiles
+   Everything pressable is raised; pressing (or being "on") sinks it in.
+   ===================================================================== */
+
+.pb-btn,
+.pb-key,
+.pb-shortcut,
+.pb-choice,
+.pb-tile,
+.pb-close {
+  border: 0;
+  background: var(--pb-bg);
+  color: var(--pb-text);
+  box-shadow: var(--pb-raise-sm);
+  cursor: pointer;
+  transition: box-shadow var(--pb-t-fast) var(--pb-ease-out), color var(--pb-t-fast) var(--pb-ease-out),
+    background-color var(--pb-t-fast) var(--pb-ease-out);
+}
+:is(.pb-btn, .pb-key, .pb-shortcut, .pb-choice, .pb-tile, .pb-close):active:not(:disabled) { box-shadow: var(--pb-inset); }
+@media (hover: hover) {
+  :is(.pb-btn, .pb-key, .pb-shortcut, .pb-tile, .pb-close):hover:not(:disabled) { color: var(--pb-accent); }
+}
+
+/* ---------- button ---------- */
+.pb-btn {
+  --pb-icon-size: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--pb-s2);
+  min-height: var(--pb-tap);
+  padding: 0 var(--pb-s4);
+  border-radius: var(--pb-r1);
+  font-weight: 600;
+  font-size: var(--pb-fs-md);
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.pb-btn--sm { --pb-icon-size: 16px; min-height: 36px; padding: 0 var(--pb-s3); font-size: var(--pb-fs-sm); }
+.pb-btn--lg { min-height: 56px; padding: 0 var(--pb-s5); }
+.pb-btn--block { width: 100%; }
+.pb-btn--icon { width: var(--pb-tap); padding: 0; }
+.pb-btn--icon.pb-btn--sm { width: 36px; }
+.pb-btn--round { border-radius: 50%; }
+
+.pb-btn--primary {
+  background: var(--pb-accent);
+  color: var(--pb-on-accent);
+  box-shadow: 5px 5px 12px var(--pb-dark), -5px -5px 12px var(--pb-light);
+}
+.pb-btn--primary:active:not(:disabled) {
+  box-shadow: inset 3px 3px 7px var(--pb-accent-press), inset -3px -3px 7px rgba(255, 255, 255, 0.25);
+}
+.pb-btn--ghost { background: transparent; box-shadow: none; color: var(--pb-accent); }
+.pb-btn--danger { color: var(--pb-bad-text); }
+.pb-btn--danger-solid { background: var(--pb-bad); color: var(--pb-on-bad); }
+@media (hover: hover) {
+  .pb-btn--primary:hover:not(:disabled) { background: var(--pb-accent-hover); color: var(--pb-on-accent); }
+  .pb-btn--ghost:hover:not(:disabled) { box-shadow: var(--pb-raise-sm); }
+  .pb-btn--danger:hover:not(:disabled) { color: var(--pb-bad-text-hover); }
+  .pb-btn--danger-solid:hover:not(:disabled) { background: var(--pb-bad-hover); color: var(--pb-on-bad); }
+}
+/* Toggled on (aria-pressed / .is-on): sunk in and tinted */
+.pb-btn[aria-pressed="true"],
+.pb-btn.is-on { box-shadow: var(--pb-inset); color: var(--pb-accent); }
+.pb-btn--warn[aria-pressed="true"],
+.pb-btn--warn.is-on { color: var(--pb-warn); }
+.pb-btn:disabled { background: var(--pb-bg); color: var(--pb-faint); box-shadow: var(--pb-inset); cursor: not-allowed; }
+
+/* Group of buttons that share the width */
+.pb-btn-row { display: flex; flex-wrap: wrap; gap: var(--pb-s2); }
+.pb-btn-row > .pb-btn { flex: 1 1 96px; }
+
+/* ---------- round close button ---------- */
+.pb-close {
+  --pb-icon-size: 20px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--pb-tap);
+  height: var(--pb-tap);
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* ---------- launcher tile ---------- */
+.pb-tile {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--pb-s2);
+  min-height: 112px;
+  padding: var(--pb-s4) var(--pb-s2) var(--pb-s3);
+  border-radius: var(--pb-r2);
+  text-align: center;
+  box-shadow: var(--pb-raise);
+}
+.pb-tile__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: var(--pb-fs-sm); font-weight: 600; white-space: nowrap; }
+.pb-tile__state { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--pb-mute); white-space: nowrap; }
+.pb-tile__state.is-run { color: var(--pb-ok); }
+
+/* ---------- keyboard key ---------- */
+.pb-keys { display: grid; grid-template-columns: repeat(var(--pb-cols, 4), minmax(0, 1fr)); gap: var(--pb-s3); }
+.pb-key {
+  --pb-icon-size: 20px;
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  padding: 0 var(--pb-s1);
+  border-radius: var(--pb-r1);
+  font-family: var(--pb-font-mono);
+  font-size: var(--pb-fs-sm);
+  white-space: nowrap;
+}
+.pb-key--wide { grid-column: span 2; }
+.pb-key--wider { grid-column: span 3; }
+.pb-key[aria-pressed="true"],
+.pb-key.is-on { color: var(--pb-accent); box-shadow: var(--pb-inset); }
+
+/* ---------- shortcut (name + key combo) ---------- */
+.pb-shortcuts { --pb-cols: 2; display: grid; grid-template-columns: repeat(var(--pb-cols), minmax(0, 1fr)); gap: var(--pb-s3); }
+@media (min-width: 600px) { .pb-shortcuts { --pb-cols: 3; } }
+.pb-shortcut {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-height: 60px;
+  padding: var(--pb-s2) var(--pb-s3);
+  border-radius: var(--pb-r1);
+  text-align: left;
+}
+.pb-shortcut__n { display: block; font-weight: 600; font-size: var(--pb-fs-sm); }
+.pb-shortcut__k { display: block; font-family: var(--pb-font-mono); font-size: 12px; color: var(--pb-mute); }
+.pb-shortcut--danger .pb-shortcut__n { color: var(--pb-bad-text); }
+/* Waiting for the confirming second tap */
+.pb-shortcut.is-armed { box-shadow: var(--pb-inset), 0 0 0 2px var(--pb-bad); }
+
+/* ---------- choice (pick one of a few, e.g. a target screen) ---------- */
+.pb-choices { display: grid; grid-template-columns: repeat(var(--pb-cols, 3), minmax(0, 1fr)); gap: var(--pb-s3); }
+.pb-choice {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-height: 64px;
+  padding: var(--pb-s2);
+  border-radius: var(--pb-r1);
+  text-align: center;
+}
+.pb-choice__n { display: block; font-weight: 600; }
+.pb-choice__r { display: block; font-size: 12px; color: var(--pb-mute); }
+.pb-choice[aria-pressed="true"],
+.pb-choice[aria-checked="true"],
+.pb-choice.is-selected { color: var(--pb-accent); box-shadow: var(--pb-inset); }
+:is(.pb-choice[aria-pressed="true"], .pb-choice[aria-checked="true"], .pb-choice.is-selected) .pb-choice__r { color: var(--pb-accent); }

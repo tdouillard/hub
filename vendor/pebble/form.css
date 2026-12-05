@@ -1,0 +1,183 @@
+/* =====================================================================
+   PEBBLE – form controls: inputs sit in wells, the chosen option rises.
+   ===================================================================== */
+
+.pb-input,
+.pb-select,
+.pb-textarea {
+  width: 100%;
+  min-height: var(--pb-tap);
+  padding: 0 var(--pb-s3);
+  border: 0;
+  border-radius: var(--pb-r1);
+  background: var(--pb-bg);
+  color: var(--pb-text);
+  box-shadow: var(--pb-inset);
+  font: inherit;
+}
+.pb-textarea { min-height: 96px; padding: var(--pb-s3); resize: vertical; }
+.pb-input::placeholder,
+.pb-textarea::placeholder { color: var(--pb-faint); }
+.pb-input:disabled,
+.pb-select:disabled { color: var(--pb-faint); cursor: not-allowed; }
+.pb-input[aria-invalid="true"] { box-shadow: var(--pb-inset), 0 0 0 2px var(--pb-bad); }
+
+.pb-select {
+  appearance: none;
+  padding-right: 36px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--pb-mute) 50%), linear-gradient(135deg, var(--pb-mute) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+/* Search box: <div class="pb-search"><svg class="pb-icon">…</svg><input class="pb-input" type="search"></div> */
+.pb-search { position: relative; }
+.pb-search > .pb-icon {
+  --pb-icon-size: 18px;
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--pb-mute);
+  pointer-events: none;
+}
+.pb-search > .pb-input { padding-left: 42px; }
+
+/* Input + button side by side */
+.pb-input-row { display: flex; gap: var(--pb-s2); }
+.pb-input-row > .pb-input { flex: 1 1 0; min-width: 0; }
+
+/* Form layouts used by list toolbars */
+.pb-controls { display: grid; gap: var(--pb-s3); margin-bottom: var(--pb-s4); }
+@media (min-width: 768px) {
+  .pb-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: end; }
+}
+.pb-ctl-row { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: var(--pb-s3); align-items: end; }
+
+/* ---------- segmented control ----------
+   Radios:  <div class="pb-seg" role="radiogroup"><label><input type="radio" name="f" checked><span>Apps</span></label>…</div>
+   Buttons: <div class="pb-seg"><button aria-pressed="true">Mouse</button>…</div> */
+.pb-seg {
+  display: flex;
+  gap: var(--pb-s1);
+  padding: 6px;
+  border-radius: var(--pb-r2);
+  background: var(--pb-bg);
+  box-shadow: var(--pb-inset);
+}
+.pb-seg > label { position: relative; flex: 1 1 0; min-width: 0; }
+.pb-seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.pb-seg > label > span,
+.pb-seg > button {
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  padding: 0 var(--pb-s2);
+  border: 0;
+  border-radius: var(--pb-r1);
+  background: transparent;
+  color: var(--pb-mute);
+  font-size: var(--pb-fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: box-shadow var(--pb-t-fast) var(--pb-ease-out), color var(--pb-t-fast) var(--pb-ease-out);
+}
+.pb-seg > button { flex: 1 1 0; min-width: 0; cursor: pointer; }
+.pb-seg input:checked + span,
+.pb-seg > button[aria-pressed="true"],
+.pb-seg > button[aria-checked="true"],
+.pb-seg > button.is-active {
+  background: var(--pb-bg);
+  color: var(--pb-accent);
+  box-shadow: var(--pb-raise-sm);
+}
+.pb-seg input:focus-visible + span { outline: 2px solid var(--pb-accent); outline-offset: 1px; }
+
+/* ---------- checkbox row ---------- */
+.pb-check {
+  display: flex;
+  align-items: center;
+  gap: var(--pb-s3);
+  min-height: var(--pb-tap);
+  font-size: var(--pb-fs-sm);
+  cursor: pointer;
+}
+.pb-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--pb-accent); }
+
+/* ---------- switch: <button class="pb-switch" role="switch" aria-checked="true"> ---------- */
+.pb-switch {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pb-r-pill);
+  background: var(--pb-bg);
+  box-shadow: var(--pb-inset);
+  cursor: pointer;
+  transition: background-color var(--pb-t-fast) var(--pb-ease-out);
+}
+.pb-switch::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--pb-bg);
+  box-shadow: var(--pb-raise-xs);
+  transition: transform var(--pb-t-fast) var(--pb-ease-out), background-color var(--pb-t-fast) var(--pb-ease-out);
+}
+.pb-switch[aria-checked="true"] { background: var(--pb-accent-soft); }
+.pb-switch[aria-checked="true"]::after { transform: translateX(22px); background: var(--pb-accent); }
+.pb-switch:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ---------- range slider ---------- */
+.pb-range {
+  --pb-fill: 50%;
+  width: 100%;
+  min-height: var(--pb-tap);
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+.pb-range::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, var(--pb-accent) var(--pb-fill), transparent var(--pb-fill)), var(--pb-bg);
+  box-shadow: var(--pb-inset-sm);
+}
+.pb-range::-moz-range-track {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--pb-bg);
+  box-shadow: var(--pb-inset-sm);
+}
+.pb-range::-moz-range-progress { height: 10px; border-radius: 5px; background: var(--pb-accent); }
+.pb-range::-webkit-slider-thumb {
+  width: 24px;
+  height: 24px;
+  margin-top: -7px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pb-bg);
+  box-shadow: var(--pb-raise-xs);
+  appearance: none;
+}
+.pb-range::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pb-bg);
+  box-shadow: var(--pb-raise-xs);
+}
+.pb-range:focus-visible { outline: none; }
+.pb-range:focus-visible::-webkit-slider-thumb { box-shadow: var(--pb-raise-xs), 0 0 0 2px var(--pb-accent); }
+.pb-range:focus-visible::-moz-range-thumb { box-shadow: var(--pb-raise-xs), 0 0 0 2px var(--pb-accent); }
+.pb-range-row { display: flex; align-items: center; gap: var(--pb-s3); }
+.pb-range-row > .pb-range { flex: 1 1 0; min-width: 0; }

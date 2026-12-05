@@ -1,0 +1,19 @@
+{
+  "name": "hub",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Hub: sign-in, single sign-on for the apps (OAuth consent page) and the app launcher. Static, GitHub Pages.",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "vendor": "node scripts/vendor.js",
+    "test": "node --test tests/unit/*.test.js",
+    "test:e2e": "playwright test"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@fontsource/nunito": "^5.3.0",
+    "@fontsource/nunito-sans": "^5.3.0",
+    "@playwright/test": "^1.65.2"
+  }
+}

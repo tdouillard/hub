@@ -1,0 +1,126 @@
+/* =====================================================================
+   PEBBLE – base: layout primitives, reset, page, typography
+   ===================================================================== */
+
+/* ---------- layout primitives ----------
+   Structure only (display, flex/grid, overflow, wrapping, geometry). They live in a cascade layer,
+   so any un-layered component rule wins over them. Native [hidden] and closed <dialog> always win. */
+@layer pb-layout {
+  [hidden]:not([hidden="until-found" i]) { display: none !important; }
+  dialog:not([open]) { display: none !important; }
+
+  :where(.pb-stack, .pb-row, .pb-row-top, .pb-cluster, .pb-grid, .pb-field) > :where(*) { min-width: 0; }
+
+  .pb-stack { display: flex; flex-direction: column; gap: var(--pb-gap, 8px); }
+  .pb-row { display: flex; align-items: center; gap: var(--pb-gap, 8px); }
+  .pb-row-top { display: flex; align-items: flex-start; gap: var(--pb-gap, 8px); }
+  .pb-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pb-gap, 8px); }
+  .pb-between { justify-content: space-between; }
+  .pb-center { justify-content: center; }
+  .pb-fill { flex: 1 1 0; min-width: 0; }
+  .pb-fixed { flex: none; }
+  .pb-grid { display: grid; gap: var(--pb-gap, 12px); grid-template-columns: repeat(var(--pb-cols, 3), minmax(0, 1fr)); }
+
+  .pb-field { display: grid; gap: var(--pb-gap, 2px); }
+  :where(.pb-field) > :where(*) { display: block; }
+
+  .pb-icon { display: inline-block; inline-size: var(--pb-icon-size, 1em); block-size: var(--pb-icon-size, 1em); flex: none; }
+
+  .pb-truncate { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .pb-clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  .pb-nowrap { white-space: nowrap; }
+
+  .pb-scroll { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+  .pb-rail {
+    display: flex; gap: var(--pb-gap, 8px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+    padding-inline: var(--pb-rail-pad, 16px); scroll-padding-inline: var(--pb-rail-pad, 16px);
+  }
+  .pb-rail::-webkit-scrollbar { display: none; }
+  :where(.pb-rail) > :where(*) { flex: none; scroll-snap-align: start; }
+
+  .pb-touch { min-width: var(--pb-tap); min-height: var(--pb-tap); }
+}
+:root [hidden]:where(:not([hidden="until-found" i])) { display: none; }
+
+/* ---------- reset ---------- */
+:where(*, *::before, *::after) { box-sizing: border-box; }
+
+/* ---------- page ---------- */
+.pb-page {
+  margin: 0;
+  background: var(--pb-bg);
+  color: var(--pb-text);
+  font: var(--pb-fs-md) / 1.5 var(--pb-font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+.pb-page :where(button, input, select, textarea) { font: inherit; color: inherit; }
+.pb-page :where(button) { cursor: pointer; }
+.pb-page :where(h1, h2, h3, h4, p) { margin: 0; }
+.pb-page :focus-visible { outline: 2px solid var(--pb-accent); outline-offset: 2px; }
+
+/* ---------- typography ---------- */
+.pb-mono { font-family: var(--pb-font-mono); font-variant-numeric: tabular-nums; }
+.pb-muted { color: var(--pb-mute); }
+.pb-small { font-size: var(--pb-fs-sm); }
+.pb-xs { font-size: var(--pb-fs-xs); }
+.pb-note { font-size: var(--pb-fs-sm); color: var(--pb-mute); }
+.pb-caption { font-size: var(--pb-fs-sm); color: var(--pb-mute); margin-bottom: var(--pb-s2); }
+.pb-label {
+  display: block;
+  margin-bottom: var(--pb-s1);
+  font-size: var(--pb-fs-xs);
+  font-weight: 600;
+  color: var(--pb-mute);
+}
+/* Small capitals heading inside cards and sheets */
+.pb-eyebrow {
+  margin-bottom: var(--pb-s2);
+  font-size: var(--pb-fs-xs);
+  font-weight: 600;
+  color: var(--pb-mute);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.pb-title {
+  font-family: var(--pb-font-display);
+  font-weight: 800;
+  font-size: var(--pb-fs-lg);
+  line-height: 1.2;
+}
+.pb-section-title {
+  margin: var(--pb-s5) 0 var(--pb-s2);
+  font-family: var(--pb-font-display);
+  font-weight: 800;
+  font-size: var(--pb-fs-md);
+}
+.pb-section-title:first-child { margin-top: 0; }
+.pb-section-title .pb-muted { font-family: var(--pb-font); font-weight: 400; font-size: var(--pb-fs-sm); }
+
+.pb-sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ---------- depth helpers ---------- */
+.pb-raised { background: var(--pb-bg); box-shadow: var(--pb-raise); }
+.pb-raised-sm { background: var(--pb-bg); box-shadow: var(--pb-raise-sm); }
+.pb-inset { background: var(--pb-bg); box-shadow: var(--pb-inset); }
+
+/* ---------- spacing helpers ---------- */
+.pb-mt-2 { margin-top: var(--pb-s2); }
+.pb-mt-3 { margin-top: var(--pb-s3); }
+.pb-mt-4 { margin-top: var(--pb-s4); }
+.pb-mt-5 { margin-top: var(--pb-s5); }
+.pb-mb-4 { margin-bottom: var(--pb-s4); }
+
+/* ---------- motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .pb-page *,
+  .pb-page *::before,
+  .pb-page *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
