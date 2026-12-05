@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://mjmgvomutmbvrkipszlv.supabase.co; img-src 'self' data: blob: https://mjmgvomutmbvrkipszlv.supabase.co; style-src 'self'; script-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex">
+<title data-i18n="manageAccess">Manage access · Hub</title>
+<script src="/src/framebust.js"></script>
+<link rel="stylesheet" href="/vendor/pebble/tokens.css">
+<link rel="stylesheet" href="/styles/fonts.css">
+<link rel="stylesheet" href="/styles/hub.css">
+<link rel="stylesheet" href="/styles/admin.css">
+<script src="/config.js"></script>
+<script type="module" src="/src/admin.js"></script>
+</head>
+<body>
+
+<!-- ===================== GATE: progress, sign-in, error, no access ===================== -->
+<div class="signin" id="view-gate">
+  <div class="signin__bar">
+    <label class="sr-only" for="lang-select" data-i18n="lang">Language</label>
+    <select class="select" id="lang-select" data-lang-select>
+      <option value="en">EN</option>
+      <option value="fr">FR</option>
+      <option value="de">DE</option>
+    </select>
+    <button class="btn btn--icon" type="button" data-theme-toggle id="theme-btn"></button>
+  </div>
+  <main class="signin__main">
+    <div class="signin__col">
+      <div>
+        <div class="brand">
+          <span class="icon-tile brand__mark" data-icon="hub"></span>
+          <h1 class="brand__name" data-i18n="title">Hub</h1>
+        </div>
+        <p class="signin__lead" data-i18n="adminOnly">Only platform administrators can manage access.</p>
+      </div>
+
+      <!-- Sign-in card (shared with the home page and the consent page) -->
+      <div id="signin-slot" hidden></div>
+
+      <section class="consent" id="c-progress" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        <p class="consent__text" id="c-progress-text" data-i18n="checking">Checking your session…</p>
+      </section>
+
+      <section class="card signin__form" id="c-error" role="alert" hidden>
+        <p id="c-error-text"></p>
+        <div class="consent__actions">
+          <button class="btn btn--primary" type="button" id="c-retry" data-i18n="retry">Retry</button>
+          <a class="btn btn--ghost" href="../" data-i18n="backHub">Back to the hub</a>
+        </div>
+      </section>
+
+      <!-- Signed in, but not a platform administrator -->
+      <section class="card signin__form" id="c-noaccess" hidden>
+        <div class="consent">
+          <span class="icon-tile" data-icon="shield"></span>
+          <h2 class="page__title" data-i18n="noAccess">No access</h2>
+          <p class="consent__text" data-i18n="adminOnly">Only platform administrators can manage access.</p>
+          <div class="consent__actions">
+            <a class="btn btn--primary" href="../" data-i18n="backHub">Back to the hub</a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- ===================== ADMIN (platform administrators) ===================== -->
+<div id="view-admin" hidden>
+  <header class="top admin-top">
+    <div class="top__inner">
+      <div class="brand">
+        <span class="icon-tile brand__mark" data-icon="hub"></span>
+        <span class="brand__name" data-i18n="title">Hub</span>
+      </div>
+      <div class="top__tools">
+        <a class="btn btn--ghost btn--sm" href="../" data-i18n="backHub">Back to the hub</a>
+        <select class="select" id="lang-select-admin" data-lang-select data-i18n-label="lang">
+          <option value="en">EN</option>
+          <option value="fr">FR</option>
+          <option value="de">DE</option>
+        </select>
+        <button class="btn btn--icon" type="button" data-theme-toggle id="theme-btn-admin"></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <div>
+      <h1 class="page__title" data-i18n="manageAccess">Manage access</h1>
+      <p class="page__lead" data-i18n="accessSubtitle">Who may use which app.</p>
+    </div>
+
+    <div class="notice" id="access-error" role="alert" hidden>
+      <span data-icon="alert"></span>
+      <span class="notice__text" id="access-error-text"></span>
+      <button class="btn btn--sm" type="button" id="access-retry" data-action="reload" data-i18n="retry" hidden>Retry</button>
+    </div>
+
+    <!-- Apps and their defaults -->
+    <section class="card admin-card" aria-labelledby="sec-apps">
+      <h2 class="section__title" id="sec-apps" data-i18n="accessApps">Apps</h2>
+      <div class="table-wrap">
+        <table class="admin-table" id="access-apps">
+          <thead><tr>
+            <th scope="col" data-i18n="colApp">App</th>
+            <th scope="col" data-i18n="colDefaultAccess">By default</th>
+            <th scope="col" data-i18n="colDefaultRole">Default role</th>
+          </tr></thead>
+          <tbody id="apps-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Groups: members and app rules -->
+    <section class="card admin-card" aria-labelledby="sec-groups">
+      <h2 class="section__title" id="sec-groups" data-i18n="accessGroups">Groups</h2>
+      <form class="admin-row" id="access-group-form" data-submit="create-group">
+        <input class="input" name="new-group" data-form="newGroup" data-i18n-placeholder="newGroup" data-i18n-label="newGroup">
+        <button class="btn btn--primary" type="submit" id="access-create-group" data-i18n="createGroup">+ Create group</button>
+      </form>
+      <div class="admin-groups" id="access-groups"></div>
+    </section>
+
+    <!-- Users: resolved access, and their own rules -->
+    <section class="card admin-card" aria-labelledby="sec-users">
+      <h2 class="section__title" id="sec-users" data-i18n="accessUsers">Users</h2>
+      <div class="table-wrap">
+        <table class="admin-table" id="access-users">
+          <thead><tr>
+            <th scope="col" data-i18n="colUser">User</th>
+            <th scope="col" data-i18n="resolved">Current access</th>
+            <th scope="col" data-i18n="rules">Rules</th>
+          </tr></thead>
+          <tbody id="users-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Domains: the TXT record that proves ownership, then manual verification -->
+    <section class="card admin-card" aria-labelledby="sec-domains">
+      <h2 class="section__title" id="sec-domains" data-i18n="accessDomains">Domains</h2>
+      <div class="table-wrap">
+        <table class="admin-table" id="access-domains">
+          <thead><tr>
+            <th scope="col" data-i18n="hostname">Hostname</th>
+            <th scope="col" data-i18n="colApp">App</th>
+            <th scope="col" data-i18n="status">Status</th>
+          </tr></thead>
+          <tbody id="domains-body"></tbody>
+        </table>
+      </div>
+      <form class="admin-row" id="access-domain-form" data-submit="add-domain">
+        <input class="input" name="new-domain" id="domain-host" data-form="domain" data-field="host" data-i18n-label="hostname" placeholder="name.example.com">
+        <select class="select" name="new-domain-app" id="domain-app" data-form="domain" data-field="app" data-i18n-label="colApp"></select>
+        <select class="select" name="new-domain-kind" id="domain-kind" data-form="domain" data-field="kind" data-i18n-label="kind">
+          <option value="app" data-i18n="kindApp">App</option>
+          <option value="auth" data-i18n="kindAuth">Auth API</option>
+        </select>
+        <button class="btn btn--primary" type="submit" id="access-add-domain" data-i18n="addDomain">+ Add domain</button>
+      </form>
+      <p class="admin-note" id="access-txt" role="status" hidden></p>
+      <p class="muted" data-i18n="syncNote">After verifying a domain, run the auth-config sync in the platform repository so Supabase accepts its links.</p>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

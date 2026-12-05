@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SELF = 'tests/unit/no-app-names.test.js';
 const PATTERN = /librar|libray|expense|dépens|ausgaben|biblioth/i;
-const DIRS = ['src', 'oauth', 'styles', 'tests'];
+const DIRS = ['src', 'oauth', 'admin', 'styles', 'tests'];
 const FILES = ['index.html', 'README.md'];
 
 function walk(dir) {

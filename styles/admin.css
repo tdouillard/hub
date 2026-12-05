@@ -1,0 +1,60 @@
+/* Manage access page (admin/). Builds on styles/hub.css and the Pebble tokens. Tables become stacked rows below 720 px
+   (each cell shows its label from data-label). No inline styles: the Content-Security-Policy forbids them. */
+
+.admin-top .top__inner { flex-wrap: wrap; }
+.top__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pb-s2); margin-left: auto; justify-content: flex-end; }
+
+.muted { color: var(--pb-mute); font-size: var(--pb-fs-sm); }
+.block { display: block; }
+.badge--warn { color: var(--pb-warn); }
+
+.admin-card { padding: var(--pb-s5); display: grid; gap: var(--pb-s4); min-width: 0; align-content: start; }
+.admin-card .section__title { font-size: var(--pb-fs-lg); }
+.admin-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pb-s2); min-width: 0; }
+.admin-row > .input,
+.admin-row > .select { flex: 1 1 180px; min-width: 0; max-width: 100%; }
+.admin-row > .btn { flex: none; }
+.admin-groups { display: grid; gap: var(--pb-s4); min-width: 0; }
+.admin-group { padding: var(--pb-s4); border-radius: var(--pb-r1); box-shadow: var(--pb-inset-sm); display: grid; gap: var(--pb-s3); min-width: 0; }
+.admin-note { color: var(--pb-text); font-size: var(--pb-fs-sm); padding: var(--pb-s3) var(--pb-s4); border-radius: var(--pb-r1); box-shadow: var(--pb-inset-sm); overflow-wrap: anywhere; }
+
+.pill {
+  display: inline-flex; align-items: center; gap: var(--pb-s1); max-width: 100%; min-height: 32px;
+  padding: 0 var(--pb-s1) 0 var(--pb-s3); border-radius: var(--pb-r-pill);
+  background: var(--pb-accent-soft); color: var(--pb-accent); font-size: var(--pb-fs-sm); font-weight: 700;
+}
+.pill > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.pill__x {
+  flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: inherit; font: inherit; line-height: 1; cursor: pointer;
+}
+.pill__x:focus-visible { outline: 2px solid var(--pb-accent); outline-offset: 1px; }
+
+.table-wrap { min-width: 0; overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; }
+.admin-table th {
+  text-align: start; padding: var(--pb-s2) var(--pb-s3); border-bottom: 1px solid var(--pb-line);
+  color: var(--pb-mute); font-size: var(--pb-fs-sm); font-weight: 700;
+}
+.admin-table td { padding: var(--pb-s3); vertical-align: top; border-bottom: 1px solid var(--pb-line); overflow-wrap: anywhere; }
+.admin-table tr:last-child td { border-bottom: 0; }
+.admin-table code { overflow-wrap: anywhere; font-size: .8em; }
+.admin-table td .admin-row + .admin-row { margin-top: var(--pb-s2); }
+.admin-table td .rule-form { margin-top: var(--pb-s2); }
+
+@media (max-width: 719px) {
+  .admin-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .admin-table,
+  .admin-table tbody,
+  .admin-table tr,
+  .admin-table td { display: block; width: 100%; }
+  .admin-table tr { display: grid; gap: var(--pb-s2); padding: var(--pb-s4) 0; border-bottom: 1px solid var(--pb-line); }
+  .admin-table tr:last-child { border-bottom: 0; }
+  .admin-table td { display: grid; gap: 2px; padding: 0; border: 0; }
+  .admin-table td::before {
+    content: attr(data-label); color: var(--pb-mute); font-size: var(--pb-fs-xs); font-weight: 700;
+  }
+  .admin-table td .admin-row + .admin-row { margin-top: var(--pb-s2); }
+  .admin-table td .admin-row { min-width: 0; }
+  .admin-card { padding: var(--pb-s4); }
+}

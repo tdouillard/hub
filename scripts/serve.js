@@ -8,6 +8,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = [
   /^\/(index\.html|config\.js|apps\.json)$/,
   /^\/oauth\/consent\/index\.html$/,
+  /^\/admin\/index\.html$/,
   /^\/(src|styles|vendor)\//,
 ];
 const TYPES = {
@@ -18,6 +19,7 @@ const TYPES = {
 export function resolvePath(pathname) {
   if (pathname === '/') return '/index.html';
   if (pathname === '/oauth/consent' || pathname === '/oauth/consent/') return '/oauth/consent/index.html';
+  if (pathname === '/admin' || pathname === '/admin/') return '/admin/index.html';
   return pathname;
 }
 
