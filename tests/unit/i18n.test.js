@@ -1,8 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { STRINGS, createT } from '../../src/i18n.js';
 
 const placeholders = (text) => [...String(text).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+
+test('no key is written twice in one language: a repeated key silently replaces the earlier text', () => {
+  // Each language block ends with a line "  }," (or "  }"). Keys are written at four spaces of indentation.
+  const source = readFileSync(new URL('../../src/i18n.js', import.meta.url), 'utf8');
+  const blocks = source.split(/^ {2}\},?$/m).slice(0, 3);
+  assert.equal(blocks.length, 3, 'three language blocks');
+  blocks.forEach((block, i) => {
+    const keys = [...block.matchAll(/^ {4}(\w+):/gm)].map((m) => m[1]);
+    const repeated = keys.filter((key, j) => keys.indexOf(key) !== j);
+    assert.deepEqual([...new Set(repeated)], [], `language block ${i}`);
+  });
+});
 
 test('every English key exists in French and German', () => {
   for (const key of Object.keys(STRINGS.en)) {
