@@ -2,6 +2,7 @@
    on the account (user metadata) once signed in, so the apps can follow it. */
 import { normalizeLang } from './i18n.js';
 import { iconSvg } from './icons.js';
+import { refreshSelects } from './select.js';
 
 const LANG_KEY = 'hub.lang';
 const THEME_KEY = 'hub.theme';
@@ -40,6 +41,7 @@ export function paintPrefs({ lang, theme, t }) {
   document.documentElement.lang = lang;
   document.documentElement.dataset.theme = theme;
   document.querySelectorAll('[data-lang-select]').forEach((el) => { el.value = lang; });
+  refreshSelects();
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
   document.querySelectorAll('[data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeSet === theme)));
   document.querySelectorAll('[data-theme-toggle]').forEach((b) => {
