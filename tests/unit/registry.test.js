@@ -51,3 +51,11 @@ test('fetchRegistry returns the parsed registry, and null when it cannot be used
     globalThis.fetch = original;
   }
 });
+
+test('accessAdminUrl is the url of the app flagged hostsAccessAdmin, or null when none is', async () => {
+  const { accessAdminUrl } = await import('../../src/registry.js');
+  const { ALPHA, BETA } = await import('../fixtures/registry.js');
+  assert.equal(accessAdminUrl([BETA, ALPHA]), ALPHA.url);
+  assert.equal(accessAdminUrl([BETA]), null);
+  assert.equal(accessAdminUrl([]), null);
+});

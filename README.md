@@ -58,7 +58,7 @@ The e2e tests never reach the real project: every request to the Supabase URL is
 }
 ```
 
-- **Apps** (`kind: "app"`): `id` is the key of the app in the `app_access` claim of the token (see below). `name` and `description` are per language. `url` is the app's https address (its root, with a trailing slash): the tile opens it, and the consent page only sends the browser back to that domain. `repo` is the GitHub repository (the Code link). `oauthClientId` is the public id of the app's OAuth client.
+- **Apps** (`kind: "app"`): `id` is the key of the app in the `app_access` claim of the token (see below). `name` and `description` are per language. `url` is the app's https address (its root, with a trailing slash): the tile opens it, and the consent page only sends the browser back to that domain. `repo` is the GitHub repository (the Code link). `oauthClientId` is the public id of the app's OAuth client. Optional `hostsAccessAdmin: true` marks the one app whose menu holds the platform's access admin: "Manage access" links to its root page.
 - **Projects** (`kind`: `tool` or `game`): `name` is a string, or per-language like the apps. `url` is the GitHub Pages address, or `null`: a project with `null` shows only its Code link.
 - **Icons**: `icon` is a name from `src/icons.js`. An unknown name gets the generic `app` icon.
 - **Languages**: a name or description is shown in the page's language, then in English, then the id is shown.
@@ -78,7 +78,6 @@ Adding a project is the same, in `projects`.
 | Key | Meaning |
 |---|---|
 | `supabaseUrl`, `supabaseKey` | The Supabase project and its publishable key |
-| `accessAdminUrl` | Where platform admins go for "Manage access": an app's root page (it has no deep link to its Access section) |
 | `devRedirectHosts` | `localhost` and `127.0.0.1`: allowed as redirect targets for development clients only (any port: the check is on the host name) |
 
 A development client needs a development OAuth client id in the registry. A value starting with `REPLACE_` is treated as unset: the consent page then refuses every request for that app, by design.
@@ -142,5 +141,5 @@ tests/fixtures/            the fake apps and projects used by the tests
 
 - A project's Open link needs its GitHub Pages site (`url` in `apps.json`); see decision 6.3 of the platform plan.
 - When Supabase reports a request as already approved, the hub returns the redirect without checking the app access again; the app then shows its own No access page.
-- "Manage access" opens the page given by `accessAdminUrl`; the Access section of that app is reached from its menu.
+- "Manage access" opens the root page of the app flagged `"hostsAccessAdmin": true` in `apps.json`; the Access section is reached from that app's menu. Without such an app the link is hidden.
 - The "give access" admin view of the design spec is not built here.

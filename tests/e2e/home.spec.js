@@ -58,6 +58,7 @@ test('Manage access appears in the menu only for platform administrators', async
   await signIn(page);
   await page.click('#menu-btn');
   await expect(page.getByRole('link', { name: 'Manage access' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Manage access' })).toHaveAttribute('href', ALPHA.url);
   await page.keyboard.press('Escape');
 
   await page.reload();

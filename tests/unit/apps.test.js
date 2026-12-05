@@ -60,3 +60,7 @@ test('projects are the ones decided in HUB-PLAN 6.3, and svelte-test is not list
   assert.deepEqual(withoutPages, ['bracket', 'escape-game-web', 'family-gift-list', 'project-dashboard', 'quizz-web-page', 'tetris-js']);
   assert.ok(!catalog.projects.some((p) => p.repo === 'svelte-test'));
 });
+
+test('at most one app hosts the access admin', () => {
+  assert.ok(catalog.apps.filter((app) => app.hostsAccessAdmin === true).length <= 1);
+});
