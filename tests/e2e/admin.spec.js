@@ -172,6 +172,19 @@ test('an unnamed RPC error shows the server message', async ({ page }) => {
   await expect(page.locator('#access-error')).toContainText('Action failed: duplicate key');
 });
 
+test('the access admin marks itself as framed when another page embeds it, and shows nothing (clickjacking guard)', async ({ page }) => {
+  await fakeHub(page, { session: true, access: ADMIN });
+  await page.route('**/framer-test.html', (route) => route.fulfill({
+    status: 200,
+    contentType: 'text/html',
+    body: '<!doctype html><title>framer</title><iframe id="victim" src="/admin/"></iframe>',
+  }));
+  await page.goto('/framer-test.html');
+  const victim = page.frameLocator('#victim');
+  await expect(victim.locator('html')).toHaveAttribute('data-framed', '');
+  await expect(victim.locator('body')).toBeHidden();
+});
+
 test('a dark theme: the page background follows the Pebble dark token', async ({ page }) => {
   await fakeHub(page, { session: true, access: ADMIN });
   await page.emulateMedia({ colorScheme: 'light' });
