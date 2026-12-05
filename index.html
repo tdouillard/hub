@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://mjmgvomutmbvrkipszlv.supabase.co; img-src 'self' data: blob: https://mjmgvomutmbvrkipszlv.supabase.co; style-src 'self'; script-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Hub · tdouillard</title>
+<script src="src/framebust.js"></script>
+<link rel="stylesheet" href="vendor/pebble/tokens.css">
+<link rel="stylesheet" href="styles/fonts.css">
+<link rel="stylesheet" href="styles/hub.css">
+<script src="config.js"></script>
+<script type="module" src="src/hub.js"></script>
+</head>
+<body>
+
+<!-- ===================== SIGN-IN (signed out) ===================== -->
+<div class="signin" id="view-signin" hidden>
+  <div class="signin__bar">
+    <label class="sr-only" for="lang-select" data-i18n="lang">Language</label>
+    <select class="select" id="lang-select" data-lang-select>
+      <option value="en">EN</option>
+      <option value="fr">FR</option>
+      <option value="de">DE</option>
+    </select>
+    <button class="btn btn--icon" type="button" data-theme-toggle id="theme-btn-signin"></button>
+  </div>
+  <main class="signin__main">
+    <div class="signin__col">
+      <div>
+        <div class="brand">
+          <span class="icon-tile brand__mark" data-icon="hub"></span>
+          <h1 class="brand__name" data-i18n="title">Hub</h1>
+        </div>
+        <p class="signin__lead" data-i18n="tagline">One sign-in for all your apps.</p>
+      </div>
+
+      <div id="signin-slot"></div>
+
+      <section class="card status" aria-labelledby="status-head">
+        <h2 class="status__head" id="status-head" data-i18n="statusTitle">Your access</h2>
+        <div id="status-list"></div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- ===================== HOME (signed in) ===================== -->
+<div id="view-home" hidden>
+  <header class="top">
+    <div class="top__inner">
+      <div class="brand">
+        <span class="icon-tile brand__mark" data-icon="hub"></span>
+        <span class="brand__name" data-i18n="title">Hub</span>
+      </div>
+      <div class="menu-wrap">
+        <button class="btn avatar-btn" type="button" id="menu-btn" aria-expanded="false" aria-controls="menu" data-i18n-label="account">
+          <span class="avatar" id="avatar">?</span>
+          <span data-icon="chevron"></span>
+        </button>
+        <div class="menu" id="menu" hidden>
+          <div class="menu__who">
+            <span class="menu__who-label" data-i18n="signedInAs">Signed in as</span>
+            <span class="menu__who-email od-truncate" id="menu-email"></span>
+          </div>
+          <div class="menu__group" role="group" aria-labelledby="menu-lang">
+            <span class="menu__label" id="menu-lang" data-i18n="lang">Language</span>
+            <div class="segmented" id="lang-seg">
+              <button type="button" data-lang="en">English</button>
+              <button type="button" data-lang="fr">Français</button>
+              <button type="button" data-lang="de">Deutsch</button>
+            </div>
+          </div>
+          <div class="menu__group" role="group" aria-labelledby="menu-theme">
+            <span class="menu__label" id="menu-theme" data-i18n="theme">Theme</span>
+            <div class="segmented" id="theme-seg">
+              <button type="button" data-theme-set="light" data-i18n="light">Light</button>
+              <button type="button" data-theme-set="dark" data-i18n="dark">Dark</button>
+            </div>
+          </div>
+          <div class="menu__links" id="menu-links">
+            <a class="btn btn--ghost btn--block" id="manage-access" href="#" hidden></a>
+          </div>
+          <div class="menu__danger">
+            <button class="btn btn--danger btn--block" type="button" data-action="ask-signout">
+              <span data-icon="logout"></span><span data-i18n="signOutAll">Sign out of all apps</span>
+            </button>
+            <button class="btn btn--danger btn--block" type="button" data-action="ask-delete">
+              <span data-icon="trash"></span><span data-i18n="deleteAll">Delete my account everywhere</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <div>
+      <h1 class="page__title" data-i18n="hello">Your apps and projects</h1>
+      <p class="page__lead" data-i18n="helloLead">Open anything below.</p>
+    </div>
+
+    <section class="section" aria-labelledby="apps-title">
+      <div class="section__head">
+        <div>
+          <h2 class="section__title" id="apps-title" data-i18n="appsTitle">Your apps</h2>
+          <p class="section__sub" data-i18n="appsSub">These use your hub sign-in.</p>
+        </div>
+      </div>
+      <div class="notice" id="offline" role="status" hidden>
+        <span data-icon="alert"></span>
+        <span class="notice__text" data-i18n="offline">Can't reach the sign-in service.</span>
+        <button class="btn btn--sm" type="button" data-action="retry" data-i18n="retry">Retry</button>
+      </div>
+      <div class="apps" id="apps" aria-busy="true"></div>
+    </section>
+
+    <section class="section" aria-labelledby="proj-title">
+      <div class="section__head">
+        <div>
+          <h2 class="section__title" id="proj-title" data-i18n="projectsTitle">Other projects</h2>
+          <p class="section__sub" data-i18n="projectsSub">Public pages, no sign-in needed.</p>
+        </div>
+        <div class="chips" role="group" data-i18n-label="filter" id="chips">
+          <button class="chip" type="button" data-filter="all" data-i18n="all">All</button>
+          <button class="chip" type="button" data-filter="tool" data-i18n="tools">Tools</button>
+          <button class="chip" type="button" data-filter="game" data-i18n="games">Games</button>
+        </div>
+      </div>
+      <div class="projects" id="projects"></div>
+    </section>
+  </main>
+</div>
+
+<!-- ===================== DIALOGS ===================== -->
+<dialog class="sheet" id="dlg-signout" aria-labelledby="so-title">
+  <h2 class="sheet__title" id="so-title" data-i18n="confirmTitle">Sign out of all apps?</h2>
+  <p class="sheet__body" data-i18n="confirmBody">You will be signed out of Expenses and Library on this device.</p>
+  <div class="sheet__actions">
+    <button class="btn" type="button" data-action="close-dialog" data-i18n="cancel">Cancel</button>
+    <button class="btn btn--danger-fill" type="button" data-action="signout" data-i18n="signOut">Sign out</button>
+  </div>
+</dialog>
+
+<dialog class="sheet" id="dlg-delete" aria-labelledby="del-title" aria-describedby="del-body">
+  <h2 class="sheet__title sheet__title--danger" id="del-title" data-i18n="delTitle">Delete your account everywhere?</h2>
+  <div class="sheet__form">
+    <p class="sheet__body" id="del-body" data-i18n="delBody">This permanently deletes:</p>
+    <ul class="sheet__list">
+      <li data-i18n="delItemExpenses">Your access to Expenses</li>
+      <li data-i18n="delItemLibrary">Your books and collections in Library</li>
+      <li data-i18n="delItemPhoto">Your profile photo</li>
+    </ul>
+    <p class="sheet__body" data-i18n="delWarn">This cannot be undone.</p>
+    <div class="field">
+      <label for="del-password" data-i18n="password">Password</label>
+      <input class="input" id="del-password" type="password" autocomplete="current-password" aria-describedby="del-pw-help del-pw-err">
+      <p class="sheet__body" id="del-pw-help" data-i18n="delPwHelp">Enter your password to confirm it is you.</p>
+      <p class="field-error" id="del-pw-err" hidden><span data-icon="alert"></span><span id="del-pw-err-text"></span></p>
+    </div>
+    <div class="field">
+      <label for="del-email" id="del-email-label"></label>
+      <input class="input" id="del-email" type="email" autocomplete="off" spellcheck="false">
+    </div>
+    <p class="field-error" id="del-err" hidden><span data-icon="alert"></span><span id="del-err-text"></span></p>
+  </div>
+  <div class="sheet__actions">
+    <button class="btn" type="button" data-action="close-dialog" data-i18n="cancel">Cancel</button>
+    <button class="btn btn--danger-fill" type="button" id="del-btn" data-action="delete" disabled data-i18n="delConfirm">Delete everywhere</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
