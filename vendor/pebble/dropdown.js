@@ -69,8 +69,28 @@ function sync(select) {
   if (name) button.setAttribute('aria-label', `${name}: ${text}`);
 }
 
+/* Frameworks (React, Vue, Alpine) mark the chosen option with `option.selected = true`: a property write that neither fires
+   an event nor changes an attribute. Reported once for the page, through the one setter every such write goes through. */
+let optionHooked = false;
+function hookOptionSelected() {
+  if (optionHooked) return;
+  optionHooked = true;
+  const base = Object.getOwnPropertyDescriptor(HTMLOptionElement.prototype, 'selected');
+  if (!base?.set) return;
+  Object.defineProperty(HTMLOptionElement.prototype, 'selected', {
+    configurable: true,
+    get() { return base.get.call(this); },
+    set(v) {
+      base.set.call(this, v);
+      const select = this.closest('select[data-pb-enhanced]');
+      if (select) sync(select);
+    },
+  });
+}
+
 /* Programmatic changes (select.value = …, a framework rebuilding the options) do not fire any event: watch for them. */
 function watch(select) {
+  hookOptionSelected();
   for (const prop of ['value', 'selectedIndex']) {
     const base = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, prop);
     if (!base?.set) continue;
@@ -183,6 +203,7 @@ function open(select) {
   if (!button || button.disabled) return;
   if (current?.select === select) { close({ focus: true }); return; }
   close();
+  sync(select);
 
   const id = `pb-dd-${++counter}`;
   const list = document.createElement('ul');
