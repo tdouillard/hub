@@ -1,0 +1,17 @@
+{
+  "apps": [
+    { "id": "expenses", "url": "https://expenses.tdouillard.fr/", "repo": "custom-expenses-app", "icon": "receipt" },
+    { "id": "library", "url": "https://library.tdouillard.fr/", "repo": "libray-app", "icon": "book" }
+  ],
+  "projects": [
+    { "id": "food", "name": "Food tracking", "repo": "food-tracking", "url": "https://tdouillard.github.io/food-tracking/", "kind": "tool", "icon": "apple" },
+    { "id": "gifts", "name": "Family gift list", "repo": "family-gift-list", "url": null, "kind": "tool", "icon": "gift" },
+    { "id": "dash", "name": "Project dashboard", "repo": "project-dashboard", "url": null, "kind": "tool", "icon": "grid" },
+    { "id": "tetris", "name": "Tetris", "repo": "tetris-js", "url": null, "kind": "game", "icon": "blocks" },
+    { "id": "cross", "name": "Crossword", "repo": "crossword-puzzle", "url": "https://tdouillard.github.io/crossword-puzzle/", "kind": "game", "icon": "crossword" },
+    { "id": "quiz", "name": "Quiz", "repo": "quizz-web-page", "url": null, "kind": "game", "icon": "quiz" },
+    { "id": "escape", "name": "Escape game", "repo": "escape-game-web", "url": null, "kind": "game", "icon": "key" },
+    { "id": "bracket", "name": "NBA bracket 2025", "repo": "bracket", "url": null, "kind": "game", "icon": "trophy" },
+    { "id": "anniv", "name": "Anniversary", "repo": "anniversary-play", "url": "https://tdouillard.github.io/anniversary-play/", "kind": "game", "icon": "heart" }
+  ]
+}

@@ -1,0 +1,168 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { HubAuth, ApiError, SESSION_KEY } from '../../src/auth.js';
+
+const URL_ = 'https://project.example.co';
+
+function memoryStorage(initial = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    data,
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => data.set(k, String(v)),
+    removeItem: (k) => data.delete(k),
+  };
+}
+
+/* Scripted fetch: each route answers with { status, body }; every request is recorded. */
+function scriptedFetch(routes) {
+  const requests = [];
+  const fetchFn = async (url, init = {}) => {
+    const path = url.replace(URL_, '');
+    requests.push({ path, method: init.method || 'GET', headers: init.headers, body: init.body ? JSON.parse(init.body) : undefined });
+    const route = routes.find(([pattern]) => (typeof pattern === 'string' ? path.startsWith(pattern) : pattern.test(path)));
+    if (!route) throw new Error(`unexpected request ${init.method} ${path}`);
+    const answer = typeof route[1] === 'function' ? route[1](init) : route[1];
+    const { status = 200, body = {} } = answer;
+    return { ok: status >= 200 && status < 300, status, text: async () => (body === null ? '' : JSON.stringify(body)) };
+  };
+  return { fetchFn, requests };
+}
+
+const session = (overrides = {}) => ({
+  access_token: 'access-1',
+  refresh_token: 'refresh-1',
+  expires_in: 900,
+  user: { id: 'u1', email: 'me@example.com' },
+  ...overrides,
+});
+
+test('signIn stores the session under hub.session and exposes the user', async () => {
+  const storage = memoryStorage();
+  const { fetchFn, requests } = scriptedFetch([['/auth/v1/token?grant_type=password', { body: session() }]]);
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn, now: () => 1_000_000 });
+  const user = await auth.signIn('me@example.com', 'pw');
+  assert.equal(user.email, 'me@example.com');
+  assert.equal(requests[0].body.email, 'me@example.com');
+  assert.equal(requests[0].headers.apikey, 'anon');
+  const stored = JSON.parse(storage.getItem(SESSION_KEY));
+  assert.equal(stored.access_token, 'access-1');
+  assert.equal(stored.expires_at, 1000 + 900);
+});
+
+test('a wrong password raises an ApiError with the error code', async () => {
+  const { fetchFn } = scriptedFetch([['/auth/v1/token', { status: 400, body: { error_code: 'invalid_credentials', msg: 'Invalid login credentials' } }]]);
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage: memoryStorage(), fetchFn });
+  await assert.rejects(auth.signIn('a@b.fr', 'x'), (e) => e instanceof ApiError && e.status === 400 && e.code === 'invalid_credentials');
+});
+
+test('a network failure is an ApiError with status 0', async () => {
+  const fetchFn = async () => { throw new TypeError('offline'); };
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage: memoryStorage(), fetchFn });
+  await assert.rejects(auth.signIn('a@b.fr', 'x'), (e) => e instanceof ApiError && e.status === 0);
+});
+
+test('accessToken refreshes an expiring session and keeps the new one', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify({ access_token: 'old', refresh_token: 'r0', expires_at: 1000 + 30, user: {} }) });
+  const { fetchFn, requests } = scriptedFetch([['/auth/v1/token?grant_type=refresh_token', { body: session({ access_token: 'fresh' }) }]]);
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn, now: () => 1_000_000 });
+  assert.equal(await auth.accessToken(), 'fresh');
+  assert.equal(requests[0].body.refresh_token, 'r0');
+});
+
+test('a refused refresh (4xx) ends the session locally', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify({ access_token: 'old', refresh_token: 'r0', expires_at: 0, user: {} }) });
+  const { fetchFn } = scriptedFetch([['/auth/v1/token', { status: 400, body: { error_code: 'refresh_token_not_found' } }]]);
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn, now: () => 5_000_000 });
+  await assert.rejects(auth.accessToken(), (e) => e.status === 400);
+  assert.equal(storage.getItem(SESSION_KEY), null);
+  assert.equal(auth.session, null);
+});
+
+test('a network failure during refresh keeps the session (the user is not signed out offline)', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify({ access_token: 'old', refresh_token: 'r0', expires_at: 0, user: {} }) });
+  const fetchFn = async () => { throw new TypeError('offline'); };
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn, now: () => 5_000_000 });
+  await assert.rejects(auth.accessToken(), (e) => e.status === 0);
+  assert.notEqual(storage.getItem(SESSION_KEY), null);
+});
+
+test('signOutEverywhere calls logout with scope=global and clears the session', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify(session({ expires_at: 2_000_000 })) });
+  const { fetchFn, requests } = scriptedFetch([['/auth/v1/logout?scope=global', { status: 204, body: null }]]);
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn, now: () => 1_000_000 });
+  await auth.signOutEverywhere();
+  assert.equal(requests[0].method, 'POST');
+  assert.equal(requests[0].headers.Authorization, 'Bearer access-1');
+  assert.equal(storage.getItem(SESSION_KEY), null);
+});
+
+test('signOutEverywhere clears the local session even when the server call fails, and rethrows', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify(session({ expires_at: 2_000_000 })) });
+  const fetchFn = async () => { throw new TypeError('offline'); };
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn, now: () => 1_000_000 });
+  await assert.rejects(auth.signOutEverywhere(), (e) => e.status === 0);
+  assert.equal(storage.getItem(SESSION_KEY), null);
+});
+
+test('deleteAvatar removes <uid>/avatar.jpg and ignores a missing photo', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify(session({ expires_at: 2_000_000 })) });
+  const { fetchFn, requests } = scriptedFetch([
+    ['/storage/v1/object/avatars/u1/avatar.jpg', { status: 404, body: { message: 'not found' } }],
+  ]);
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn, now: () => 1_000_000 });
+  await auth.deleteAvatar('u1');
+  assert.equal(requests[0].method, 'DELETE');
+});
+
+test('deleteAccount calls the public RPC with the public schema header', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify(session({ expires_at: 2_000_000 })) });
+  const { fetchFn, requests } = scriptedFetch([['/rest/v1/rpc/delete_my_account', { status: 200, body: null }]]);
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn, now: () => 1_000_000 });
+  await auth.deleteAccount();
+  assert.equal(requests[0].headers['Content-Profile'], 'public');
+  assert.equal(storage.getItem(SESSION_KEY), null);
+});
+
+test('a 401 on an authorized call refreshes once and repeats the call', async () => {
+  let calls = 0;
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify(session({ expires_at: 2_000_000 })) });
+  const { fetchFn, requests } = scriptedFetch([
+    ['/auth/v1/user', (init) => {
+      calls += 1;
+      return init.headers.Authorization === 'Bearer access-2'
+        ? { body: { id: 'u1', email: 'me@example.com', factors: [] } }
+        : { status: 401, body: { msg: 'JWT expired' } };
+    }],
+    ['/auth/v1/token?grant_type=refresh_token', { body: session({ access_token: 'access-2' }) }],
+  ]);
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn, now: () => 1_000_000 });
+  const factor = await auth.mfaFactor();
+  assert.equal(factor, null);
+  assert.equal(calls, 2);
+  assert.equal(requests.filter((r) => r.path.includes('refresh_token')).length, 1);
+});
+
+test('mfaFactor returns the verified TOTP factor only', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify(session({ expires_at: 2_000_000 })) });
+  const { fetchFn } = scriptedFetch([
+    ['/auth/v1/user', { body: { id: 'u1', email: 'me@example.com', factors: [{ id: 'f-unverified', factor_type: 'totp', status: 'unverified' }, { id: 'f1', factor_type: 'totp', status: 'verified' }] } }],
+  ]);
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn, now: () => 1_000_000 });
+  assert.equal((await auth.mfaFactor()).id, 'f1');
+});
+
+test('getAuthorization and consentAuthorization use the OAuth endpoints with the user token', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify(session({ expires_at: 2_000_000 })) });
+  const { fetchFn, requests } = scriptedFetch([
+    ['/auth/v1/oauth/authorizations/auth-0001-abcdef/consent', { body: { redirect_url: 'https://x' } }],
+    ['/auth/v1/oauth/authorizations/auth-0001-abcdef', { body: { authorization_id: 'auth-0001-abcdef' } }],
+  ]);
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn, now: () => 1_000_000 });
+  await auth.getAuthorization('auth-0001-abcdef');
+  await auth.consentAuthorization('auth-0001-abcdef', 'approve');
+  assert.equal(requests[0].method, 'GET');
+  assert.equal(requests[1].method, 'POST');
+  assert.deepEqual(requests[1].body, { action: 'approve' });
+  assert.equal(requests[1].headers.Authorization, 'Bearer access-1');
+});
