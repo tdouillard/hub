@@ -5,6 +5,7 @@ The front door of the family apps at **https://hub.tdouillard.fr**:
 - **Sign-in**: one email and password for every app.
 - **Your apps**: every app of the registry, with what you may do in each (*Access*, *Admin*, or *No access*).
 - **Other projects**: public pages and code, no sign-in.
+- **Manage access** (`/admin/`): platform administrators only. Who may use which app: the apps' defaults, groups, each user's rules (with an optional end date) and the domains. See *The access admin* below.
 - **Account**: sign out of all apps, delete your account everywhere, language and theme.
 - **`/oauth/consent`**: the page where Supabase asks the hub to approve a sign-in into one of the apps (single sign-on).
 
@@ -23,9 +24,9 @@ npm start            # http://localhost:3020
 ## Tests
 
 ```sh
-npm test             # unit tests (node --test): app access, OAuth consent logic, registry, auth client, apps.json, i18n, guard
+npm test             # unit tests (node --test): app access, OAuth consent logic, access admin, registry, auth client, apps.json, i18n, guard
 npx playwright install chromium   # once
-npm run test:e2e     # browser tests against a fake Supabase (page.route): sign-in, launcher, account, consent, layout
+npm run test:e2e     # browser tests against a fake Supabase (page.route): sign-in, launcher, account, consent, access admin, layout
 ```
 
 The e2e tests never reach the real project: every request to the Supabase URL is answered by `tests/e2e/fake-hub.js`. The apps and projects they show come from a fake registry (`tests/fixtures/registry.js`), not from `apps.json`.
@@ -58,7 +59,7 @@ The e2e tests never reach the real project: every request to the Supabase URL is
 }
 ```
 
-- **Apps** (`kind: "app"`): `id` is the key of the app in the `app_access` claim of the token (see below). `name` and `description` are per language. `url` is the app's https address (its root, with a trailing slash): the tile opens it, and the consent page only sends the browser back to that domain. `repo` is the GitHub repository (the Code link). `oauthClientId` is the public id of the app's OAuth client. Optional `hostsAccessAdmin: true` marks the one app whose menu holds the platform's access admin: "Manage access" links to its root page.
+- **Apps** (`kind: "app"`): `id` is the key of the app in the `app_access` claim of the token (see below). `name` and `description` are per language. `url` is the app's https address (its root, with a trailing slash): the tile opens it, and the consent page only sends the browser back to that domain. `repo` is the GitHub repository (the Code link). `oauthClientId` is the public id of the app's OAuth client.
 - **Projects** (`kind`: `tool` or `game`): `name` is a string, or per-language like the apps. `url` is the GitHub Pages address, or `null`: a project with `null` shows only its Code link.
 - **Icons**: `icon` is a name from `src/icons.js`. An unknown name gets the generic `app` icon.
 - **Languages**: a name or description is shown in the page's language, then in English, then the id is shown.
@@ -104,6 +105,26 @@ Do not commit `docs/` (the design mockup loads Google Fonts; it is not part of t
 - **Delete my account everywhere** asks for the password again (the deletion needs a sign-in from the last 10 minutes), removes the profile photo from Storage, then calls `public.delete_my_account()`.
 - The language is saved on the account (`user_metadata.language`), so the apps follow it. The theme stays on the device.
 
+## The access admin (`/admin/`)
+
+Platform administrators (`app_access.platform = "admin"` in the token) manage who may use which app. The account menu's *Manage access* opens the page in the same tab; anyone else sees *No access* there, and the link is hidden from them. Without a session the page shows the sign-in card first.
+
+Four lists:
+
+- **Apps**: each app's default access (allow or deny) and default role. The names come from `apps.json` in the page's language; an app that `apps.json` does not list shows the name the database gives.
+- **Groups**: create, rename, delete; members; per-app rules (allow or deny, with a role).
+- **Users**: the access each user has now (what their next token will say), and their own rules per app, each with an optional end date (the chosen day, to 23:59 local time).
+- **Domains**: a hostname served by an app or by the auth API. Adding one shows the TXT record to create at the DNS provider (`_platform-verify.<hostname>` = a token). *Mark as verified* then confirms it: the database does not look up DNS. After verifying, run the auth-config sync in the platform repository so Supabase accepts the links.
+
+Rules apply in this order: the user's own rule, else a rule of one of the user's groups, else the app's default. A change reaches the user at the next sign-in or token refresh (within 15 minutes).
+
+How it works:
+
+- Every read and change is a `POST` to `/rest/v1/rpc/access_*` (the `public` schema) with the administrator's token, through the hub's auth client (token refresh, one retry on 401). The four lists are read one after the other, so a refresh token is used once. After each change the lists are read again.
+- The database refuses any caller without the platform admin role (`42501`, see `admin.sql` in the platform repository). The hub hides the page from the others: a message, not a security boundary.
+- Errors the database names are shown in English, French or German (for example *Enter a name.* for `invalid_name`). Any other error shows *Action failed:* with the server's message.
+- Pure logic (request building, error mapping, data shaping) is in `src/accessAdmin.js` and unit tested; `src/admin.js` only renders and wires the events.
+
 ## Security
 
 - Content-Security-Policy on every page (`<meta>`, because GitHub Pages cannot send headers): scripts, styles and fonts from this site only; requests only to the Supabase project and to this site's own `apps.json`. No inline scripts or styles (`style=""` is forbidden by the policy, so custom properties are set from JavaScript).
@@ -116,19 +137,22 @@ Do not commit `docs/` (the design mockup loads Google Fonts; it is not part of t
 ```
 index.html                 home: sign-in (signed out) and launcher (signed in)
 oauth/consent/index.html   consent page (same styles and sign-in card)
+admin/index.html           Manage access: the platform's access admin (platform administrators only)
 config.js                  public platform configuration (see above)
 apps.json                  the registry: apps and projects
 src/hub.js                 home page: state, rendering, menu, sign-out, delete
 src/consent.js             consent page entry
+src/admin.js               access admin page: gate, lists, changes (entry of admin/index.html)
+src/accessAdmin.js         access admin: RPC repository, error messages, data shaping (pure, unit tested)
 src/oauthConsent.js        consent decision logic (pure, unit tested)
 src/registry.js            registry helpers: names by language, lookup by id and client id, fetch
-src/signinView.js          sign-in card and second-factor step (both pages)
+src/signinView.js          sign-in card and second-factor step (shared by the pages)
 src/session.js             what to show on load (signed out, expired, second factor, offline)
 src/auth.js                Supabase client (key hub.session, schema public)
 src/appAccess.js           JWT payload and app_access
 src/i18n.js                generic copy in English, French, German
 src/prefs.js, src/ui.js, src/icons.js
-styles/hub.css, styles/fonts.css
+styles/hub.css, styles/admin.css, styles/fonts.css
 vendor/                    Pebble tokens and Nunito (generated by npm run vendor)
 scripts/serve.js           local static server (serves only what the site publishes)
 scripts/vendor.js          copies Pebble and the fonts
@@ -141,5 +165,4 @@ tests/fixtures/            the fake apps and projects used by the tests
 
 - A project's Open link needs its GitHub Pages site (`url` in `apps.json`); see decision 6.3 of the platform plan.
 - When Supabase reports a request as already approved, the hub returns the redirect without checking the app access again; the app then shows its own No access page.
-- "Manage access" opens the root page of the app flagged `"hostsAccessAdmin": true` in `apps.json`; the Access section is reached from that app's menu. Without such an app the link is hidden.
 - The "give access" admin view of the design spec is not built here.
