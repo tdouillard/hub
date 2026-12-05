@@ -11,6 +11,110 @@ export const fakeToken = (payload) => `${b64url({ alg: 'HS256', typ: 'JWT' })}.$
 
 export const PASSWORD = 'correct-password';
 
+/* The platform data the access_* RPCs serve (admin.sql). The RPCs change it, so a test sees the effect of its changes.
+   The apps are the registry's test apps, plus one app that only the database knows (its name comes from the RPC). */
+function platformData(email) {
+  return {
+    apps: [
+      { id: ALPHA.id, name: 'Alpha', default_access: 'deny', default_role: 'member' },
+      { id: BETA.id, name: 'Beta', default_access: 'allow', default_role: 'member' },
+      { id: 'delta', name: 'Delta', default_access: 'deny', default_role: 'member' },
+    ],
+    groups: [{ id: 'g-family', name: 'family', members: [{ user_id: 'u1', email, name: '' }], rules: [{ app_id: ALPHA.id, effect: 'allow', role: 'member' }] }],
+    users: [
+      { id: 'u1', email, name: '', rules: [] },
+      { id: 'u2', email: 'ana@example.com', name: 'Ana', rules: [] },
+    ],
+    domains: [],
+    seq: 0,
+  };
+}
+
+/* What a user has, as the database resolves it: a rule of the user, else a rule of one of their groups, else the default. */
+function resolveAccess(p, u) {
+  const out = {};
+  for (const a of p.apps) {
+    const rule = u.rules.find((r) => r.app_id === a.id);
+    const groupRule = p.groups.filter((g) => g.members.some((m) => m.user_id === u.id)).flatMap((g) => g.rules).find((r) => r.app_id === a.id);
+    const effective = rule ?? groupRule;
+    if (effective) {
+      if (effective.effect === 'allow') out[a.id] = effective.role;
+    } else if (a.default_access === 'allow') {
+      out[a.id] = a.default_role;
+    }
+  }
+  return out;
+}
+
+/* One access_* RPC: { status, body }. A null body is an empty 204 (a void function). Errors are raised as admin.sql raises them. */
+function platformRpc(p, name, b) {
+  const ok = (body = null) => ({ status: 200, body });
+  const fail = (message, status = 400) => ({ status, body: { code: '22023', message } });
+  const ROLES = ['member', 'admin'];
+  const app = (id) => p.apps.find((a) => a.id === id);
+  const group = (id) => p.groups.find((g) => g.id === id);
+  const person = (id) => p.users.find((u) => u.id === id);
+  const upsert = (list, key, row) => {
+    const i = list.findIndex((r) => r[key] === row[key]);
+    if (i >= 0) list[i] = row; else list.push(row);
+  };
+  switch (name) {
+    case 'access_list_apps': return ok(p.apps);
+    case 'access_list_groups': return ok(p.groups);
+    case 'access_list_users': return ok(p.users.map((u) => ({ ...u, access: resolveAccess(p, u) })));
+    case 'access_list_domains': return ok(p.domains);
+    case 'access_set_app_default':
+      if (!app(b.app_id)) return fail(`unknown_app: ${b.app_id}`);
+      if (!ROLES.includes(b.role)) return fail(`invalid_role: ${b.role}`);
+      Object.assign(app(b.app_id), { default_access: b.access, default_role: b.role });
+      return ok(null);
+    case 'access_create_group':
+      if (!String(b.group_name ?? '').trim()) return fail('invalid_name');
+      p.groups.push({ id: `g${++p.seq}`, name: b.group_name.trim(), members: [], rules: [] });
+      return ok(null);
+    case 'access_rename_group': group(b.group_id).name = b.group_name; return ok(null);
+    case 'access_delete_group': p.groups = p.groups.filter((g) => g.id !== b.group_id); return ok(null);
+    case 'access_add_group_member': {
+      const u = person(b.member_id);
+      upsert(group(b.group_id).members, 'user_id', { user_id: u.id, email: u.email, name: u.name });
+      return ok(null);
+    }
+    case 'access_remove_group_member': group(b.group_id).members = group(b.group_id).members.filter((m) => m.user_id !== b.member_id); return ok(null);
+    case 'access_set_group_rule':
+      if (!ROLES.includes(b.role)) return fail(`invalid_role: ${b.role}`);
+      upsert(group(b.group_id).rules, 'app_id', { app_id: b.app_id, effect: b.effect, role: b.role });
+      return ok(null);
+    case 'access_remove_group_rule': group(b.group_id).rules = group(b.group_id).rules.filter((r) => r.app_id !== b.app_id); return ok(null);
+    case 'access_set_user_rule':
+      if (!ROLES.includes(b.role)) return fail(`invalid_role: ${b.role}`);
+      upsert(person(b.user_id).rules, 'app_id', { app_id: b.app_id, effect: b.effect, role: b.role, expires_at: b.expires_at ?? null });
+      return ok(null);
+    case 'access_remove_user_rule': person(b.user_id).rules = person(b.user_id).rules.filter((r) => r.app_id !== b.app_id); return ok(null);
+    case 'access_add_domain': {
+      const hostname = String(b.host ?? '').trim().toLowerCase();
+      const row = { hostname, app_id: b.app ?? null, kind: b.domain_kind, verified_at: null, txt_name: `_platform-verify.${hostname}`, txt_value: 'c'.repeat(64) };
+      p.domains.push(row);
+      return ok({ hostname, txt_name: row.txt_name, txt_value: row.txt_value });
+    }
+    case 'access_mark_domain_verified': {
+      const d = p.domains.find((x) => x.hostname === b.host);
+      if (!d) return fail('unknown_domain');
+      d.verified_at = '2026-01-01T00:00:00Z';
+      return ok(null);
+    }
+    default: return fail(`no such function ${name}`, 404);
+  }
+}
+
+/* The claims of a bearer token (the fake signs nothing: the database reads the same claims). */
+const bearerClaims = (authorization) => {
+  try {
+    return JSON.parse(Buffer.from(String(authorization ?? '').replace('Bearer ', '').split('.')[1] ?? '', 'base64url').toString());
+  } catch {
+    return null;
+  }
+};
+
 /* Options:
    access          app_access claim of the user's token
    email           the user
@@ -21,7 +125,9 @@ export const PASSWORD = 'correct-password';
    signinOffline   true: the password sign-in cannot reach the server
    authorization   the pending OAuth authorization for /oauth/consent (see authorization() below)
    registry        the apps.json served to the page (default: the test registry)
-   catalogFailures how many requests for apps.json fail before one succeeds (default 0) */
+   catalogFailures how many requests for apps.json fail before one succeeds (default 0)
+   rpcErrors       { access_create_group: { status, code, message } }: that access_* RPC fails with this error (the database's)
+   The access_* RPCs (the Manage access page) answer from db.platform; db.accessCalls logs each call with its headers. */
 export async function fakeHub(page, options = {}) {
   const {
     access = { [ALPHA.id]: 'member', [BETA.id]: 'member' },
@@ -34,6 +140,7 @@ export async function fakeHub(page, options = {}) {
     authorization = null,
     registry = TEST_REGISTRY,
     catalogFailures = 0,
+    rpcErrors = {},
   } = options;
 
   const db = {
@@ -49,6 +156,8 @@ export async function fakeHub(page, options = {}) {
     factors: [...factors],
     authorization,
     mfaCode: '123456',
+    platform: platformData(email),
+    accessCalls: [],
   };
   const user = () => ({ id: 'u1', email, user_metadata: db.metadata, factors: db.factors });
   const tokenFor = (aal) => fakeToken({ sub: 'u1', email, role: 'authenticated', aal, app_access: access });
@@ -145,6 +254,17 @@ export async function fakeHub(page, options = {}) {
     if (method === 'POST' && path === '/rest/v1/rpc/delete_my_account') {
       db.rpcs.push({ path, profile: req.headers()['content-profile'] });
       return json(200, null);
+    }
+    if (method === 'POST' && path.startsWith('/rest/v1/rpc/access_')) {
+      const name = path.slice('/rest/v1/rpc/'.length);
+      const body = req.postDataJSON() ?? {};
+      const caller = bearerClaims(req.headers().authorization);
+      db.accessCalls.push({ name, body, contentProfile: req.headers()['content-profile'], admin: caller?.app_access?.platform === 'admin' });
+      // The database refuses a caller without the platform admin role (42501).
+      if (caller?.app_access?.platform !== 'admin') return json(403, { code: '42501', message: 'permission denied' });
+      if (rpcErrors[name]) return json(rpcErrors[name].status, { code: rpcErrors[name].code, message: rpcErrors[name].message });
+      const reply = platformRpc(db.platform, name, body);
+      return reply.body === null ? route.fulfill({ status: 204, body: '' }) : json(reply.status, reply.body);
     }
     db.unknown.push(`${method} ${path}`);
     return json(404, { message: 'not stubbed' });
