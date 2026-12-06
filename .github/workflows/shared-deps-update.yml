@@ -36,6 +36,12 @@ jobs:
       - name: Fetch the shared-deps tool
         run: git clone --depth 1 https://github.com/tdouillard/hub.git "$RUNNER_TEMP/shared-deps-tool"
 
+      # Lockfiles may hold git+ssh URLs for the GitHub dependencies; the runner has no SSH key, the repos are public.
+      - name: Use https for GitHub git dependencies
+        run: |
+          git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
+          git config --global --add url."https://github.com/".insteadOf "git@github.com:"
+
       - run: npm ci
 
       - name: Update shared deps (and vendor/)

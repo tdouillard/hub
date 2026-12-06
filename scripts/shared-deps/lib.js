@@ -112,6 +112,11 @@ export function lockedSha(lock, name) {
   return m ? m[1] : null;
 }
 
+// Rewrites git+ssh GitHub URLs in a package-lock.json text to git+https (CI runners have no SSH key).
+export function httpsLock(text) {
+  return text.replaceAll('git+ssh://git@github.com/', 'git+https://github.com/');
+}
+
 // Repos to notify: unique apps[].repo plus the extra repos (array or comma list), minus the source repo.
 export function consumerRepos(apps, extra, source) {
   const extraList = Array.isArray(extra) ? extra : String(extra ?? '').split(',');

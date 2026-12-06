@@ -2,8 +2,8 @@
    project has that script. Run from a consumer repo: node <tool>/scripts/shared-deps/update.js
    Env: SHARED_DEPS (comma list, default: hub,shared-style-lib), GITHUB_OUTPUT (Actions: receives changed=true|false). */
 import { execFileSync } from 'node:child_process';
-import { readFileSync, appendFileSync } from 'node:fs';
-import { DEFAULT_PACKAGES, parseSpec } from './lib.js';
+import { readFileSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
+import { DEFAULT_PACKAGES, parseSpec, httpsLock } from './lib.js';
 
 const WIN = process.platform === 'win32';
 const names = (process.env.SHARED_DEPS || DEFAULT_PACKAGES.join(','))
@@ -33,6 +33,13 @@ for (const name of names) {
   // `npm install <name>@<spec>` re-resolves the semver range; plain `npm install` would keep the locked commit.
   run(['install', `${name}@${spec}`, ...(inDeps ? [] : ['--save-dev'])]);
   updated.push(name);
+}
+
+// npm writes git+ssh URLs for github: specs; CI runners have no SSH key, so keep the lockfile on https (the repos are public).
+if (updated.length && existsSync('package-lock.json')) {
+  const lock = readFileSync('package-lock.json', 'utf8');
+  const fixed = httpsLock(lock);
+  if (fixed !== lock) writeFileSync('package-lock.json', fixed);
 }
 
 pkg = readPkg();

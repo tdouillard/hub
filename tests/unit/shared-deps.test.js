@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  httpsLock,
   DEFAULT_PACKAGES, TAG_PREFIX, parseSpec, tagVersion, compareVersions, satisfies,
   parseLsRemote, newestInRange, lockedSha, consumerRepos,
 } from '../../scripts/shared-deps/lib.js';
@@ -179,4 +180,10 @@ test('consumerRepos: extra repos may be an array, and blanks are dropped', () =>
   assert.deepEqual(consumerRepos([{ repo: 'a' }], ['hub', ' ', 'b', 'a'], null), ['a', 'hub', 'b']);
   assert.deepEqual(consumerRepos([{ repo: 'a' }], ' hub , ,b ', 'a'), ['hub', 'b']);
   assert.deepEqual(consumerRepos([], undefined, undefined), []);
+});
+
+test('httpsLock: rewrites git+ssh GitHub URLs to git+https', () => {
+  const lock = '"resolved": "git+ssh://git@github.com/tdouillard/hub.git#abc"';
+  assert.equal(httpsLock(lock), '"resolved": "git+https://github.com/tdouillard/hub.git#abc"');
+  assert.equal(httpsLock('"resolved": "https://registry.npmjs.org/x.tgz"'), '"resolved": "https://registry.npmjs.org/x.tgz"');
 });
