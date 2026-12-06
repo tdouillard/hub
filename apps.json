@@ -19,10 +19,18 @@
       "url": "https://library.tdouillard.fr/",
       "repo": "libray-app",
       "oauthClientId": "399a66fb-6293-4b18-a228-377a96fed59e"
+    },
+    {
+      "id": "food", "kind": "app",
+      "name": { "en": "Food tracking", "fr": "Suivi alimentaire", "de": "Ernährungstagebuch" },
+      "description": { "en": "Track meals and weight toward your goal", "fr": "Suivez repas et poids vers votre objectif", "de": "Mahlzeiten und Gewicht auf dem Weg zum Ziel" },
+      "icon": "apple",
+      "url": "https://food.tdouillard.fr/",
+      "repo": "food-tracking",
+      "oauthClientId": "REPLACE_FOOD_CLIENT_ID"
     }
   ],
   "projects": [
-    { "id": "food", "name": "Food tracking", "description": { "en": "Track what you eat each day", "fr": "Suivez ce que vous mangez chaque jour", "de": "Verfolge, was du jeden Tag isst" }, "repo": "food-tracking", "url": "https://tdouillard.github.io/food-tracking/", "kind": "tool", "icon": "apple" },
     { "id": "gifts", "name": "Family gift list", "description": { "en": "Gift ideas and their status, shared with a group", "fr": "Idées cadeaux et leur statut, partagées en groupe", "de": "Geschenkideen und ihr Status, mit einer Gruppe geteilt" }, "repo": "family-gift-list", "url": null, "kind": "tool", "icon": "gift" },
     { "id": "dash", "name": "Project dashboard", "description": { "en": "Browse all my GitHub projects", "fr": "Parcourir tous mes projets GitHub", "de": "Alle meine GitHub-Projekte durchsuchen" }, "repo": "project-dashboard", "url": null, "kind": "tool", "icon": "grid" },
     { "id": "tetris", "name": "Tetris", "description": { "en": "Falling blocks in the browser", "fr": "Blocs qui tombent, dans le navigateur", "de": "Fallende Blöcke im Browser" }, "repo": "tetris-js", "url": null, "kind": "game", "icon": "blocks" },

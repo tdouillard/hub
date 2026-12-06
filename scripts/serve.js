@@ -9,7 +9,7 @@ const PUBLIC = [
   /^\/(index\.html|config\.js|apps\.json)$/,
   /^\/oauth\/consent\/index\.html$/,
   /^\/admin\/index\.html$/,
-  /^\/(src|styles|vendor)\//,
+  /^\/(src|styles|vendor|kit)\//,
 ];
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',

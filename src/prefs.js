@@ -1,40 +1,21 @@
-/* Language and theme. Stored on this device (localStorage, origin hub.tdouillard.fr). The language is also saved
-   on the account (user metadata) once signed in, so the apps can follow it. */
+/* Language and theme of the hub pages. The storage (localStorage, mirrored in the cookie hub_prefs so every app subdomain
+   follows) lives in the shared kit (kit/prefs.js); this file keeps the hub's own page wiring: the controls it paints and binds. */
 import { normalizeLang } from './i18n.js';
 import { iconSvg } from './icons.js';
 import { refreshSelects } from './dropdowns.js';
-
-const LANG_KEY = 'hub.lang';
-const THEME_KEY = 'hub.theme';
-
-function storage() {
-  try {
-    const k = '__hub_probe__';
-    localStorage.setItem(k, k);
-    localStorage.removeItem(k);
-    return localStorage;
-  } catch {
-    return null;
-  }
-}
-const store = storage();
+import { getLang, getTheme, setLang, setTheme } from '../kit/prefs.js';
 
 /* Language: saved choice, else the browser language when it is one we speak, else English. */
 export function initialLang() {
-  const saved = store?.getItem(LANG_KEY);
-  if (saved) return normalizeLang(saved);
-  const browser = (globalThis.navigator?.language || 'en').slice(0, 2).toLowerCase();
-  return normalizeLang(browser);
+  return normalizeLang(getLang());
 }
 
 export function initialTheme() {
-  const saved = store?.getItem(THEME_KEY);
-  if (saved === 'light' || saved === 'dark') return saved;
-  return globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return getTheme();
 }
 
-export function saveLang(lang) { store?.setItem(LANG_KEY, lang); }
-export function saveTheme(theme) { store?.setItem(THEME_KEY, theme); }
+export function saveLang(lang) { setLang(lang); }
+export function saveTheme(theme) { setTheme(theme); }
 
 /* Reflects language and theme in the document and in every preference control on the page. */
 export function paintPrefs({ lang, theme, t }) {

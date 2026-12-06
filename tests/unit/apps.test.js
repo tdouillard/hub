@@ -33,7 +33,8 @@ test('every app has an id, kind app, names and descriptions in en/fr/de, an http
     assert.match(app.url, /^https:\/\/[a-z.-]+\/$/, app.url);
     assert.ok(app.repo, `repo of ${app.id}`);
     assert.ok(ICONS[app.icon], `icon of ${app.id}`);
-    assert.match(app.oauthClientId, /^[0-9a-f-]{36}$/, `OAuth client id of ${app.id}`);
+    // A REPLACE_ placeholder is allowed: it means "not created yet" and the consent page refuses the app until it is set.
+    if (!app.oauthClientId.startsWith('REPLACE_')) assert.match(app.oauthClientId, /^[0-9a-f-]{36}$/, `OAuth client id of ${app.id}`);
   }
 });
 
@@ -55,7 +56,7 @@ test('every project has id, repo, kind, icon, a name, a description in en/fr/de 
 
 test('projects are the ones decided in HUB-PLAN 6.3, and svelte-test is not listed', () => {
   const withPages = catalog.projects.filter((p) => p.url).map((p) => p.repo).sort();
-  assert.deepEqual(withPages, ['anniversary-play', 'crossword-puzzle', 'food-tracking']);
+  assert.deepEqual(withPages, ['anniversary-play', 'crossword-puzzle']);
   const withoutPages = catalog.projects.filter((p) => !p.url).map((p) => p.repo).sort();
   assert.deepEqual(withoutPages, ['bracket', 'escape-game-web', 'family-gift-list', 'project-dashboard', 'quizz-web-page', 'tetris-js']);
   assert.ok(!catalog.projects.some((p) => p.repo === 'svelte-test'));

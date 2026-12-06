@@ -11,6 +11,14 @@
     "test:e2e": "playwright test"
   },
   "license": "MIT",
+  "exports": {
+    "./kit": "./kit/index.js",
+    "./kit/*": "./kit/*",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "kit"
+  ],
   "devDependencies": {
     "@fontsource/nunito": "^5.3.0",
     "@fontsource/nunito-sans": "^5.3.0",
