@@ -33,7 +33,8 @@ package (or from a checkout of this repository) into the app, for example `vendo
 ## Versioning
 
 Releases are git tags on this repository: `kit-vX.Y.Z` (for example `kit-v0.1.0`). npm reads the semver at the end of a tag
-name, so consumers pin a range with `#semver:` and get the newest release in it. Breaking changes bump the major version.
+name, so consumers pin a range with `#semver:` and get the newest release in it. Pushing a tag also tells the apps that a
+release is out (see *Keeping apps on the latest kit and styles* in the Hub's README). Breaking changes bump the major version.
 Other tags on this repository (the Hub's own releases) can match a range too: keep ranges narrow.
 
 Within a major version, the public API below only grows.
@@ -181,4 +182,5 @@ is not covered by the unit tests.
 1. Change the code in `kit/`, and the tests in `tests/unit/kit-*.test.js`.
 2. `npm test`.
 3. Commit, then tag `kit-vX.Y.Z` on the commit (the version as the new release; a breaking change bumps the major).
-4. Apps move to the new range when they choose to.
+4. Pushing the tag notifies every app. Each app then updates within its range by itself, once its tests pass (see the Hub's
+   README). Apps move to a new major version, or to a new 0.x minor version, by hand: that range is not applied automatically.

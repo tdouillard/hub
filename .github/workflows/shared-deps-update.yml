@@ -1,0 +1,67 @@
+# Reusable: updates the shared git dependencies of a consumer repo to their newest release in range, tests, and merges.
+# Called from a consumer repo with: uses: tdouillard/hub/.github/workflows/shared-deps-update.yml@main
+name: shared deps update
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        type: string
+        default: '22'
+    secrets:
+      token:
+        description: 'PAT that can push to the repo and merge PRs (its pushes trigger the Pages deploy)'
+        required: true
+
+concurrency:
+  group: shared-deps-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.token }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+
+      - name: Fetch the shared-deps tool
+        run: git clone --depth 1 https://github.com/tdouillard/hub.git "$RUNNER_TEMP/shared-deps-tool"
+
+      - run: npm ci
+
+      - name: Update shared deps (and vendor/)
+        id: update
+        run: node "$RUNNER_TEMP/shared-deps-tool/scripts/shared-deps/update.js"
+
+      - name: Test
+        if: steps.update.outputs.changed == 'true'
+        run: npm test
+
+      - name: Commit, open PR, merge
+        if: steps.update.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898094+github-actions[bot]@users.noreply.github.com"
+          git switch -C chore/shared-deps-update
+          git add -A
+          git commit -m "chore: update shared deps"
+          git push --force origin chore/shared-deps-update
+          # An existing open PR for the branch makes create fail; that is fine, merge still applies.
+          gh pr create --base "$DEFAULT_BRANCH" --head chore/shared-deps-update \
+            --title 'chore: update shared deps' \
+            --body 'Automated update of the shared git dependencies to their newest release in range. Tests passed in the update job.' \
+            || echo "::notice::gh pr create failed (a PR for this branch probably exists already)"
+          # Tests already ran in this job. The token is a PAT, so this push triggers the app's Pages deploy.
+          gh pr merge chore/shared-deps-update --squash --delete-branch

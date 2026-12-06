@@ -1,0 +1,29 @@
+# Reusable: fails if a consumer repo's locked shared git dependencies are behind the newest release in their semver range.
+# Called from a consumer repo with: uses: tdouillard/hub/.github/workflows/shared-deps-check.yml@main
+name: shared deps check
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        type: string
+        default: '22'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Fetch the shared-deps tool
+        run: git clone --depth 1 https://github.com/tdouillard/hub.git "$RUNNER_TEMP/shared-deps-tool"
+
+      - name: Check shared deps are up to date
+        run: node "$RUNNER_TEMP/shared-deps-tool/scripts/shared-deps/check.js"

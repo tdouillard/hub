@@ -1,0 +1,36 @@
+name: shared deps
+
+# Keeps the shared packages (the hub kit and shared-style-lib) at the newest release in their range.
+# Update: on a release notice, weekly, or by hand; it opens a PR and merges it when the tests pass.
+# Check: on push to main and on pull requests; fails when a shared package is behind.
+
+on:
+  repository_dispatch:
+    types: [shared-deps-release]
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    if: github.event_name == 'repository_dispatch' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/shared-deps-update.yml
+    with:
+      node-version: '22'
+    secrets:
+      token: ${{ secrets.SHARED_DEPS_TOKEN }}
+
+  check:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    uses: ./.github/workflows/shared-deps-check.yml
+    with:
+      node-version: '22'

@@ -1,0 +1,16 @@
+name: kit release
+
+# A kit-vX.Y.Z tag is a release of the hub kit (kit/): tell every app that uses it.
+
+on:
+  push:
+    tags: ['kit-v*']
+
+jobs:
+  notify:
+    uses: ./.github/workflows/shared-deps-notify.yml
+    with:
+      package: hub
+      tag: ${{ github.ref_name }}
+    secrets:
+      token: ${{ secrets.SHARED_DEPS_TOKEN }}

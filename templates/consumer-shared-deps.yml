@@ -1,0 +1,47 @@
+# Copy this file into each app repository as .github/workflows/shared-deps.yml.
+#
+# It keeps the shared packages (the hub kit, shared-style-lib) at the newest release in their
+# semver range: it opens and merges a PR when a release is out and the app's tests pass, and
+# fails the build when a shared package is behind.
+#
+# Required: a repository secret named SHARED_DEPS_TOKEN, a fine-grained personal access token
+# owned by tdouillard with Contents (read and write) and Pull requests (read and write) on this
+# repository, the hub and shared-style-lib. The app must also be listed in the hub's apps.json
+# (apps[].repo), so the hub can tell it about new releases.
+#
+# Not applied automatically: a 0.x minor release (0.5.0 for ^0.4.0). Bump the range by hand.
+#
+# Set `push: branches` below to the app's default branch (for example dev).
+
+name: shared deps
+
+on:
+  repository_dispatch:
+    types: [shared-deps-release]
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    if: github.event_name == 'repository_dispatch' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: tdouillard/hub/.github/workflows/shared-deps-update.yml@main
+    with:
+      node-version: '22'
+    secrets:
+      token: ${{ secrets.SHARED_DEPS_TOKEN }}
+
+  check:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    uses: tdouillard/hub/.github/workflows/shared-deps-check.yml@main
+    with:
+      node-version: '22'

@@ -1,0 +1,39 @@
+# Reusable: tells the consumer repos that a shared package has a new release (repository_dispatch shared-deps-release).
+# Called from a releasing repo (no checkout needed) with: uses: tdouillard/hub/.github/workflows/shared-deps-notify.yml@main
+name: shared deps notify
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        type: string
+        required: true
+      tag:
+        type: string
+        required: true
+    secrets:
+      token:
+        description: 'PAT allowed to send repository_dispatch to the consumer repos'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Fetch the shared-deps tool
+        run: git clone --depth 1 https://github.com/tdouillard/hub.git "$RUNNER_TEMP/shared-deps-tool"
+
+      - name: Dispatch to consumer repos
+        env:
+          GH_TOKEN: ${{ secrets.token }}
+          PACKAGE: ${{ inputs.package }}
+          TAG: ${{ inputs.tag }}
+          SOURCE_REPO: ${{ github.event.repository.name }}
+        run: node "$RUNNER_TEMP/shared-deps-tool/scripts/shared-deps/notify.js"
