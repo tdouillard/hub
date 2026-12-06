@@ -9,6 +9,9 @@ export async function resolveSession(client) {
   const unreachable = (e) => e.status === 0 || e.status >= 500;
   try {
     await client.accessToken();
+    // The claims (app_access) are written when a token is issued: a rule granted since the sign-in is missing from the stored
+    // token until it expires. A fresh token on every load makes the page, and the consent decision, follow the current rules.
+    await client.refresh();
   } catch (e) {
     if (unreachable(e)) return { view: 'home', offline: true };
     client.forgetSession();

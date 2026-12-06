@@ -40,3 +40,7 @@ export async function beginSignIn({
   storage.setItem(storageKey, JSON.stringify({ verifier, state, returnTo: safeReturnTo(returnTo, base) }));
   return buildAuthorizeUrl({ supabaseUrl, clientId, redirectUri: redirectUriFor(origin, base), state, challenge });
 }
+
+/* The Hub page that ends the Hub's own session and then continues to `authorizeUrl` (an app's sign-in, from beginSignIn's URL).
+   With no Hub session left, the Hub shows its sign-in card, then sends the user back to the app. */
+export const hubSignOutUrl = (hubUrl, authorizeUrl) => `${hubUrl.endsWith('/') ? hubUrl : hubUrl + '/'}signout/?return=${encodeURIComponent(authorizeUrl)}`;

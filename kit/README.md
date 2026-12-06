@@ -86,7 +86,7 @@ the database still enforces access.
 - `signedIn`, `user`, `email`, `displayName` (the username, else the part of the email before `@`).
 - `hasAccess` (signed in AND the token lists `appId`), `role`.
 - `ssoEnabled` (the app has an OAuth client id).
-- `signIn()`: sends the browser to the Hub and back to the current page. `signOut()`.
+- `signIn()`: sends the browser to the Hub and back to the current page. `signOut()`: ends the session here, then (when the app has an OAuth client id) goes to the Hub's `/signout/` page, which shows the Hub's sign-in card and comes back to the app's start page after sign-in. The app must not redirect anywhere itself afterwards.
 - `accountUrl(returnTo)`: `<hubUrl>account?return=<encoded returnTo>`. Without an argument, the current page.
 - `hubUrl`: the Hub's address, with a trailing slash.
 

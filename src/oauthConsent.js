@@ -75,3 +75,16 @@ export async function runConsent({ authorizationId, api, cfg, access, onApp = ()
   if (!approved?.redirect_url || !isAllowedRedirect(approved.redirect_url, checked.appId, cfg)) return { kind: 'rejected', reason: 'bad-redirect' };
   return { kind: 'redirect', url: approved.redirect_url };
 }
+
+/* The page /signout/ ends the hub session, then sends the browser to `value`: the Supabase authorize URL an app built to sign in again.
+   Only that is accepted: our own project's authorize endpoint, for the OAuth client of a registered app, coming back to that app's domain.
+   Returns the URL to go to, or '' when it is anything else. */
+export function signOutReturn(value, cfg) {
+  let u;
+  try { u = new URL(value); } catch { return ''; }
+  const base = new URL('/auth/v1/oauth/authorize', cfg.supabaseUrl);
+  if (u.origin !== base.origin || u.pathname !== base.pathname) return '';
+  const app = appByClientId(cfg.apps, u.searchParams.get('client_id'));
+  if (!app || !isAllowedRedirect(u.searchParams.get('redirect_uri'), app.id, cfg)) return '';
+  return u.href;
+}

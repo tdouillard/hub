@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  parseAuthorizationId, isAllowedRedirect, validateAuthorization, runConsent,
+  parseAuthorizationId, isAllowedRedirect, validateAuthorization, runConsent, signOutReturn,
 } from '../../src/oauthConsent.js';
 import { ALPHA, BETA, GAMMA, TEST_CFG, registryWithApps } from '../fixtures/registry.js';
 
@@ -126,4 +126,18 @@ test('a third app added to the registry is accepted by the consent logic, with n
   const no = await runConsent({ authorizationId: 'auth-0001-abcdef', api: denied, cfg: threeApps, access: { alpha: 'admin' } });
   assert.equal(no.kind, 'no-access');
   assert.equal(no.appId, 'gamma');
+});
+
+const SB = 'https://project.supabase.co';
+const authorize = (app, redirect, base = SB) => `${base}/auth/v1/oauth/authorize?client_id=${app.oauthClientId}&redirect_uri=${encodeURIComponent(redirect)}&state=s`;
+
+test('signOutReturn accepts only our authorize endpoint for a registered app and its own domain', () => {
+  const c = { ...cfg, supabaseUrl: SB };
+  const ok = authorize(ALPHA, cb(ALPHA));
+  assert.equal(signOutReturn(ok, c), ok);
+  assert.equal(signOutReturn(authorize(ALPHA, 'https://evil.example/cb'), c), '');
+  assert.equal(signOutReturn(authorize(ALPHA, cb(ALPHA), 'https://evil.example'), c), '');
+  assert.equal(signOutReturn(`${SB}/auth/v1/oauth/authorize?client_id=unknown&redirect_uri=${encodeURIComponent(cb(ALPHA))}`, c), '');
+  assert.equal(signOutReturn('javascript:alert(1)', c), '');
+  assert.equal(signOutReturn(null, c), '');
 });

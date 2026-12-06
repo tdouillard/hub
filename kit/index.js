@@ -2,7 +2,7 @@
    Plain ES modules, no build step. Import from the package ("tdouillard/hub/kit") or from a vendored copy of this folder. */
 export { base64url, createVerifier, createState, challengeFor } from './pkce.js';
 export {
-  OAUTH_KEY, CALLBACK_PATH, DEFAULT_HUB_URL, redirectUriFor, safeReturnTo, buildAuthorizeUrl, beginSignIn,
+  OAUTH_KEY, CALLBACK_PATH, DEFAULT_HUB_URL, redirectUriFor, safeReturnTo, buildAuthorizeUrl, beginSignIn, hubSignOutUrl,
 } from './oauth.js';
 export { handleCallback } from './callback.js';
 export { decodeJwtPayload, appAccessOf, hasApp, roleOf } from './access.js';

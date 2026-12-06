@@ -111,6 +111,8 @@ Do not commit `docs/` (the design mockup loads Google Fonts; it is not part of t
   2. loads the request and refuses it unless the client is the `oauthClientId` of a registered app **and** the redirect goes to that app's own domain;
   3. if the user has no access to that app, denies the request and shows *No access* (the app then shows its own page);
   4. otherwise approves it and sends the browser back to the app with a one-time code. No token ever travels in a URL.
+- **The token is renewed on every page load** so the badges and the consent decision follow the current rules: `app_access` is written when a token is issued, so a rule granted after sign-in would otherwise show *No access* until the token expired.
+- **Signing out of an app** (`auth.signOut()` in the kit) ends the app's session, then opens `/signout/?return=<the app's sign-in URL>`. That page ends the hub session on this browser and continues to the app's sign-in, so the user sees the hub's sign-in card and, after signing in, lands back on the app, never on the hub's home. `return` is accepted only for our authorize endpoint, a registered app's client and that app's own domain. Apps take this by updating the kit and no longer redirecting to the hub themselves.
 - **Sign out of all apps** calls `POST /auth/v1/logout?scope=global`. The apps follow within a few minutes (access tokens live up to 15 minutes).
 - **Delete my account everywhere** asks for the password again (the deletion needs a sign-in from the last 10 minutes), removes the profile photo from Storage, then calls `public.delete_my_account()`.
 - The language is saved on the account (`user_metadata.language`), so the apps follow it. The theme stays on the device.

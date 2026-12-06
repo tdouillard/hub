@@ -103,3 +103,23 @@ test('signOut ends the client session', async () => {
   assert.equal(auth.signedIn, false);
   assert.equal(auth.hasAccess, false);
 });
+
+test('signOut with the Hub sign-in goes to the Hub sign-out page, which continues to a new sign-in back to the app start', async () => {
+  const location = fakeLocation();
+  const client = makeClient({ session: signedIn({ [APP]: 'member' }) });
+  const auth = createAuth(client, { hubUrl: 'https://hub.tdouillard.fr', appId: APP, location, sessionStore: memory(), base: '/demo/' });
+  await auth.signOut();
+  assert.equal(auth.signedIn, false);
+  assert.ok(location.assigned.startsWith('https://hub.tdouillard.fr/signout/?return='));
+  const authorize = new URL(new URL(location.assigned).searchParams.get('return'));
+  assert.equal(authorize.origin + authorize.pathname, 'https://p.supabase.co/auth/v1/oauth/authorize');
+  assert.equal(authorize.searchParams.get('client_id'), 'client-1');
+  assert.equal(authorize.searchParams.get('redirect_uri'), 'https://example.github.io/demo/auth/callback.html');
+});
+
+test('signOut without an OAuth client id stays on the page', async () => {
+  const location = fakeLocation();
+  const auth = createAuth(makeClient({ session: signedIn({}), oauthClientId: '' }), { appId: APP, location, sessionStore: memory() });
+  await auth.signOut();
+  assert.equal(location.assigned, '');
+});
