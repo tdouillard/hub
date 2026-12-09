@@ -38,6 +38,7 @@
     { "id": "quiz", "name": "Quiz", "description": { "en": "Quiz rendered as a web page", "fr": "Quiz affiché comme page web", "de": "Quiz als Webseite" }, "repo": "quizz-web-page", "url": null, "kind": "game", "icon": "quiz" },
     { "id": "escape", "name": "Escape game", "description": { "en": "Escape game built from my other projects", "fr": "Escape game construit à partir de mes autres projets", "de": "Escape-Spiel aus meinen anderen Projekten" }, "repo": "escape-game-web", "url": null, "kind": "game", "icon": "key" },
     { "id": "bracket", "name": "NBA bracket 2025", "description": { "en": "NBA 2025 playoff bracket", "fr": "Tableau des playoffs NBA 2025", "de": "NBA-Playoff-Bracket 2025" }, "repo": "bracket", "url": null, "kind": "game", "icon": "trophy" },
-    { "id": "anniv", "name": "Anniversary", "description": { "en": "Anniversary game", "fr": "Jeu d’anniversaire", "de": "Jubiläumsspiel" }, "repo": "anniversary-play", "url": "https://tdouillard.github.io/anniversary-play/", "kind": "game", "icon": "heart" }
+    { "id": "anniv", "name": "Anniversary", "description": { "en": "Anniversary game", "fr": "Jeu d’anniversaire", "de": "Jubiläumsspiel" }, "repo": "anniversary-play", "url": "https://tdouillard.github.io/anniversary-play/", "kind": "game", "icon": "heart" },
+    { "id": "abyssal", "name": "Abyssal Pantheon", "description": { "en": "Auto-battler in the browser", "fr": "Auto-battler dans le navigateur", "de": "Auto-Battler im Browser" }, "repo": "abyssal-pantheon", "url": "https://tdouillard.github.io/abyssal-pantheon/", "kind": "game", "icon": "swords" }
   ]
 }
