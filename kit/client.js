@@ -152,6 +152,14 @@ export class SupabaseClient {
     return this.#authorized(`/functions/v1/${encodeURIComponent(name.trim())}`, { method: verb, headers, body });
   }
 
+  /* Updates the signed-in user (PUT /auth/v1/user): `attributes` such as { data: {...} } for user_metadata, or { email, nonce }
+     and { password }. The stored session takes the user the server returns. Returns that user. */
+  async updateUser(attributes) {
+    const user = await this.#authorized('/auth/v1/user', { method: 'PUT', body: attributes });
+    if (this.session) this.#writeSession({ ...this.session, user });
+    return user;
+  }
+
   /* Ends the local session first, then tells the server (this browser only). Never throws. */
   async signOut() {
     const token = this.session?.access_token;

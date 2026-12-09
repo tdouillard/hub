@@ -1,11 +1,15 @@
-/* Registers the kit's custom elements: <hub-profile-menu> and <hub-no-access>. Safe to call twice, and a no-op outside
-   a browser (it returns false there). */
+/* Registers the kit's custom elements: <hub-profile-menu>, <hub-no-access>, <hub-app-header> and <hub-settings>. Safe to call
+   twice, and a no-op outside a browser (it returns false there). */
+import { HubAppHeader } from './app-header.js';
 import { HubNoAccess } from './no-access.js';
 import { HubProfileMenu } from './profile-menu.js';
+import { HubSettings } from './settings.js';
 
 export const ELEMENTS = Object.freeze({
   'hub-profile-menu': HubProfileMenu,
   'hub-no-access': HubNoAccess,
+  'hub-app-header': HubAppHeader,
+  'hub-settings': HubSettings,
 });
 
 export function defineHubElements() {

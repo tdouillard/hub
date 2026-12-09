@@ -8,7 +8,7 @@ The front door of the family apps, at **https://hub.tdouillard.fr**. Static site
 
 - **Sign-in**: one email and password for every app (single sign-on).
 - **Your apps**: every app of the registry with what you may do in it (*Access*, *Admin*, *No access*), plus other public projects.
-- **Account**: language, theme, sign out of all apps, delete the account everywhere.
+- **Account** (`/account/`): name, photo, email, password, other devices, language, theme, delete the account everywhere. See below.
 - **Manage access** (`/admin/`, platform administrators only): who may use which app.
 - **`/oauth/consent`**: the page where Supabase asks the Hub to approve a sign-in into an app.
 
@@ -81,6 +81,16 @@ With a 0.x version, `^0.4.0` accepts only 0.4.x: a minor bump is breaking, so bu
 - **Delete my account** asks for the password again (a sign-in from the last 10 minutes is required), removes the photo from Storage, then calls `public.delete_my_account()`.
 - The language is saved on the account (`user_metadata.language`); the theme stays on the device.
 
+## The account page (`/account/`)
+
+The one place where a person manages their account, for every app. It is the kit's settings page (`<hub-settings>`, see [`kit/README.md`](kit/README.md)) with three sections:
+
+- **Profile**: photo (JPEG, PNG or WebP up to 2 MB, redrawn as a 512-pixel JPEG so no metadata is kept) and username (saved in `user_metadata.username`).
+- **Security**: email change (a 6-digit code is emailed to the current address first, then the new address is set with it), a password reset link (one per minute), sign out of the other devices (`scope=others`).
+- **Delete account**: asks for the password again and the typed email, then removes the photo and calls `delete_my_account`.
+
+The language and theme sections are the shared ones. Apps link here with `accountUrl()`, which adds `?return=<the app's URL>`: a link back to the app is shown only when `return` is a path of this site or the https URL of a registered app (`safeReturn` in `src/auth.js`). Signed out, the sign-in card is shown on this page and the page opens once signed in.
+
 ## Manage access (`/admin/`)
 
 For platform administrators (`app_access.platform = "admin"`); everyone else sees *No access* and no link. Four lists:
@@ -106,7 +116,7 @@ Every read and change is a `POST /rest/v1/rpc/access_*` with the administrator's
 ## Layout
 
 ```
-index.html, oauth/consent/, admin/   pages: home (sign-in / launcher), consent, access admin
+index.html, oauth/consent/, admin/, account/   pages: home (sign-in / launcher), consent, access admin, account settings
 config.js, apps.json                 public configuration and the registry
 src/                                 hub.js (home), consent.js, admin.js, accessAdmin.js, oauthConsent.js,
                                      registry.js, signinView.js, session.js, auth.js, appAccess.js, i18n.js, prefs.js, ui.js, icons.js

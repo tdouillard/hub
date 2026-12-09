@@ -169,6 +169,56 @@ test('signOut clears the session even when the server call fails', async () => {
   assert.equal(calls[0].init.headers.Authorization, 'Bearer tok-1');
 });
 
+test('updateUser sends a PUT to /auth/v1/user with the bearer token and the attributes', async () => {
+  const { client, calls } = makeClient({ session: live, answer: () => reply(200, { id: 'u1', email: 'a@b.fr', user_metadata: { username: 'ada' } }) });
+  await client.updateUser({ data: { username: 'ada' } });
+  assert.equal(calls[0].url, `${URL_}/auth/v1/user`);
+  assert.equal(calls[0].init.method, 'PUT');
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer tok-1');
+  assert.equal(calls[0].init.body, '{"data":{"username":"ada"}}');
+});
+
+test('updateUser stores the user the server returns, in the session and in the storage', async () => {
+  const returned = { id: 'u1', email: 'a@b.fr', user_metadata: { apps: { hub: { theme: 'dark' } } } };
+  const storage = memory({ 'app.session': JSON.stringify(live) });
+  const { client } = makeClient({ session: live, storage, answer: () => reply(200, returned) });
+  const user = await client.updateUser({ data: { apps: { hub: { theme: 'dark' } } } });
+  assert.deepEqual(user, returned);
+  assert.deepEqual(client.user, returned);
+  const saved = JSON.parse(storage.getItem('app.session'));
+  assert.deepEqual(saved.user, returned);
+  assert.equal(saved.access_token, 'tok-1', 'the tokens are kept');
+  assert.equal(saved.refresh_token, 'ref-1');
+});
+
+test('updateUser refreshes an expiring token first and retries once after a 401', async () => {
+  let attempts = 0;
+  const { client, calls } = makeClient({
+    session: stale,
+    answer: (url) => {
+      if (url.includes('/oauth/token')) return reply(200, { access_token: 'fresh', refresh_token: 'ref-2', expires_in: 900 });
+      attempts += 1;
+      return attempts === 1 ? reply(401, { msg: 'expired' }) : reply(200, { id: 'u1', email: 'new@b.fr' });
+    },
+  });
+  const user = await client.updateUser({ email: 'new@b.fr' });
+  assert.equal(user.email, 'new@b.fr');
+  assert.equal(client.email, 'new@b.fr');
+  assert.equal(calls.at(-1).init.headers.Authorization, 'Bearer fresh');
+});
+
+test('updateUser keeps the server message of a refused change and leaves the session as it was', async () => {
+  const { client } = makeClient({ session: live, answer: () => reply(422, { msg: 'Email already used' }) });
+  await assert.rejects(client.updateUser({ email: 'x@y.fr' }), (e) => e instanceof ApiError && e.status === 422 && e.message === 'Email already used');
+  assert.equal(client.user.email, 'a@b.fr');
+});
+
+test('updateUser without a session fails with a 401 and calls nothing', async () => {
+  const { client, calls } = makeClient();
+  await assert.rejects(client.updateUser({ data: {} }), (e) => e.status === 401);
+  assert.equal(calls.length, 0);
+});
+
 test('forgetSession drops the session without calling the server', () => {
   const { client, calls, storage } = makeClient({ session: live, storage: memory({ 'app.session': '{}' }) });
   client.forgetSession();

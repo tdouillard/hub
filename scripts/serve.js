@@ -10,6 +10,7 @@ const PUBLIC = [
   /^\/oauth\/consent\/index\.html$/,
   /^\/admin\/index\.html$/,
   /^\/signout\/index\.html$/,
+  /^\/account\/index\.html$/,
   /^\/(src|styles|vendor|kit)\//,
 ];
 const TYPES = {
@@ -22,6 +23,7 @@ export function resolvePath(pathname) {
   if (pathname === '/oauth/consent' || pathname === '/oauth/consent/') return '/oauth/consent/index.html';
   if (pathname === '/admin' || pathname === '/admin/') return '/admin/index.html';
   if (pathname === '/signout' || pathname === '/signout/') return '/signout/index.html';
+  if (pathname === '/account' || pathname === '/account/') return '/account/index.html';
   return pathname;
 }
 

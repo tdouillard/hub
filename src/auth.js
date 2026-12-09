@@ -7,6 +7,15 @@ import { decodeJwtPayload } from './appAccess.js';
 export const SESSION_KEY = 'hub.session';
 const EXPIRY_SKEW_SECONDS = 60;
 export const AVATAR_BUCKET = 'avatars';
+export const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+
+/* The translation key of the problem with a picked photo, or '' when it can be used. */
+export function avatarProblem(file) {
+  if (!AVATAR_TYPES.includes(file?.type)) return 'account.photoType';
+  if (file.size > AVATAR_MAX_BYTES) return 'account.photoSize';
+  return '';
+}
 
 export class ApiError extends Error {
   constructor(message, status = 0, code = '') {
@@ -15,6 +24,25 @@ export class ApiError extends Error {
     this.status = status;
     this.code = code;
   }
+}
+
+/* The `return` page of the account page (/account/?return=…). Accepted: a path of this site (`/…`, not `//`), or an https
+   URL whose host is the host of a registered app (apps[].url). Returns { href, appId } (appId '' for a path of this site),
+   or null for anything else. Pure: `origin` is the site's origin. */
+export function safeReturn(value, apps = [], origin = '') {
+  if (typeof value !== 'string' || !value) return null;
+  if (value[0] === '/') {
+    // `//host` and `/\host` are protocol-relative: they leave the site.
+    if (value[1] === '/' || value[1] === '\\') return null;
+    try { return { href: new URL(value, origin).href, appId: '' }; } catch { return null; }
+  }
+  let u;
+  try { u = new URL(value); } catch { return null; }
+  if (u.protocol !== 'https:') return null;
+  const app = (apps || []).find((a) => {
+    try { return new URL(a.url).host === u.host; } catch { return false; }
+  });
+  return app ? { href: u.href, appId: app.id } : null;
 }
 
 /* A GoTrue/PostgREST error body: { error_code, msg } (auth), { code, message } (PostgREST), { error, error_description }. */
@@ -183,6 +211,60 @@ export class HubAuth {
     } catch (e) {
       if (e.status !== 404) throw e;
     }
+  }
+
+  #userId() {
+    const id = this.user?.id;
+    if (!id) throw new ApiError('not signed in', 401, 'not_signed_in');
+    return id;
+  }
+
+  /* Uploads the profile photo (a JPEG Blob) as <uid>/avatar.jpg, replacing the one there. */
+  async uploadAvatar(blob) {
+    await this.#authorized(`/storage/v1/object/${AVATAR_BUCKET}/${this.#userId()}/avatar.jpg`, {
+      method: 'POST',
+      body: blob,
+      headers: { 'x-upsert': 'true' },
+    });
+  }
+
+  /* A signed URL of the profile photo (valid an hour), or '' when there is none. */
+  async avatarUrl() {
+    try {
+      const data = await this.#authorized(`/storage/v1/object/sign/${AVATAR_BUCKET}/${this.#userId()}/avatar.jpg`, {
+        method: 'POST',
+        body: { expiresIn: 3600 },
+      });
+      return data?.signedURL ? `${this.url}/storage/v1${data.signedURL}` : '';
+    } catch (e) {
+      if (e.status === 400 || e.status === 404) return ''; // no photo: Storage answers "not found"
+      throw e;
+    }
+  }
+
+  /* Removes the profile photo of the signed-in user. */
+  async removeAvatar() {
+    await this.deleteAvatar(this.#userId());
+  }
+
+  /* Step one of an email change: a 6-digit code is emailed to the current address. */
+  async reauthenticate() {
+    await this.#authorized('/auth/v1/reauthenticate', { method: 'GET' });
+  }
+
+  /* Step two: the new address with the code from reauthenticate(). Confirmation links follow. */
+  async changeEmail(email, nonce) {
+    return this.updateUser({ email, nonce });
+  }
+
+  /* Ends every other session of the user; this browser stays signed in. */
+  async signOutOthers() {
+    await this.#authorized('/auth/v1/logout?scope=others', { method: 'POST' });
+  }
+
+  /* Emails a link to choose a new password. Needs no sign-in. */
+  async resetPassword(email) {
+    await this.#call('/auth/v1/recover', { method: 'POST', body: { email } });
   }
 
   /* Deletes the signed-in account with the public RPC (needs a sign-in under 10 minutes). */

@@ -19,7 +19,10 @@ test('a signed-in user is approved without a password, and the redirect carries 
   await page.goto(CONSENT);
   await page.waitForURL(callbackOf(BETA, '?code=test-code'));
   expect(db.consents).toEqual(['approve']);
-  expect(db.requests.filter((r) => r.path.includes('/token')).length).toBe(0);
+  // The session is renewed on load (refresh_token), but the password is never asked for nor sent.
+  const tokenGrants = db.requests.filter((r) => r.path.includes('/token')).map((r) => new URLSearchParams(r.search).get('grant_type'));
+  expect(tokenGrants).not.toContain('password');
+  expect(tokenGrants.every((grant) => grant === 'refresh_token')).toBe(true);
 });
 
 test('a client that is not in the registry is refused: an unknown app message, and no approve or deny call', async ({ page }) => {

@@ -257,65 +257,6 @@ async function signOutEverywhere() {
   toast(failed ? t('signOutErr') : t('toastOut'));
 }
 
-/* ---------- delete the account everywhere ---------- */
-
-function setDeleteError(message) {
-  $('#del-err-text').textContent = message || '';
-  $('#del-err').hidden = !message;
-}
-
-function setPasswordError(message) {
-  $('#del-pw-err-text').textContent = message || '';
-  $('#del-pw-err').hidden = !message;
-}
-
-function updateDeleteButton() {
-  const typed = $('#del-email').value.trim().toLowerCase();
-  $('#del-btn').disabled = !client.email || typed !== client.email.toLowerCase();
-}
-
-function openDelete() {
-  $('#del-password').value = '';
-  $('#del-email').value = '';
-  setDeleteError('');
-  setPasswordError('');
-  $('#del-email-label').textContent = t('delEmail', { email: client.email });
-  updateDeleteButton();
-  $('#dlg-delete').showModal();
-  requestAnimationFrame(() => $('#del-password').focus());
-}
-
-async function deleteAccount() {
-  const password = $('#del-password').value;
-  if (!password) {
-    setPasswordError(t('pwErr'));
-    $('#del-password').focus();
-    return;
-  }
-  const btn = $('#del-btn');
-  btn.disabled = true;
-  setDeleteError('');
-  setPasswordError('');
-  try {
-    // The deletion RPC needs a sign-in from the last 10 minutes: sign in again with the password.
-    const user = await client.signIn(client.email, password);
-    await client.deleteAvatar(user.id);
-    await client.deleteAccount();
-  } catch (e) {
-    btn.disabled = false;
-    if (e.code === 'invalid_credentials' || e.status === 400) {
-      setPasswordError(t('errInvalid'));
-      $('#del-password').select();
-    } else {
-      setDeleteError(t('delErr'));
-    }
-    return;
-  }
-  $('#dlg-delete').close();
-  toSignin();
-  toast(t('toastDeleted'));
-}
-
 /* ---------- events ---------- */
 
 function onAction(e) {
@@ -326,8 +267,6 @@ function onAction(e) {
   switch (el.dataset.action) {
     case 'ask-signout': setMenu(false); $('#dlg-signout').showModal(); break;
     case 'signout': signOutEverywhere(); break;
-    case 'ask-delete': setMenu(false); openDelete(); break;
-    case 'delete': deleteAccount(); break;
     case 'retry': retry(); break;
     case 'retry-catalog': retryCatalog(); break;
     case 'close-dialog': {
@@ -349,9 +288,6 @@ function bindEvents() {
   });
   document.addEventListener('click', onAction);
   bindPrefs({ onLang: (lang) => setLang(lang), onTheme: setTheme });
-  $('#del-email').addEventListener('input', updateDeleteButton);
-  $('#del-password').addEventListener('input', () => setPasswordError(''));
-  $('#del-password').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); deleteAccount(); } });
 }
 
 /* ---------- start ---------- */

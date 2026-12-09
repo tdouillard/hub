@@ -10,6 +10,10 @@ const b64url = (value) => Buffer.from(JSON.stringify(value)).toString('base64url
 export const fakeToken = (payload) => `${b64url({ alg: 'HS256', typ: 'JWT' })}.${b64url(payload)}.fake`;
 
 export const PASSWORD = 'correct-password';
+/* The code GoTrue emails after reauthenticate(); the fake accepts only this one as the email change nonce. */
+export const REAUTH_CODE = '654321';
+/* A 1x1 PNG, the photo the fake serves from a signed URL. */
+const PNG_1PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
 
 /* The platform data the access_* RPCs serve (admin.sql). The RPCs change it, so a test sees the effect of its changes.
    The apps are the registry's test apps, plus one app that only the database knows (its name comes from the RPC). */
@@ -127,6 +131,7 @@ const bearerClaims = (authorization) => {
    registry        the apps.json served to the page (default: the test registry)
    catalogFailures how many requests for apps.json fail before one succeeds (default 0)
    rpcErrors       { access_create_group: { status, code, message } }: that access_* RPC fails with this error (the database's)
+   avatar          true: the account has a profile photo (the account page shows it)
    The access_* RPCs (the Manage access page) answer from db.platform; db.accessCalls logs each call with its headers. */
 export async function fakeHub(page, options = {}) {
   const {
@@ -141,6 +146,7 @@ export async function fakeHub(page, options = {}) {
     registry = TEST_REGISTRY,
     catalogFailures = 0,
     rpcErrors = {},
+    avatar = false,
   } = options;
 
   const db = {
@@ -150,6 +156,11 @@ export async function fakeHub(page, options = {}) {
     deletes: [],
     rpcs: [],
     metadataUpdates: [],
+    uploads: [],
+    emailChanges: [],
+    reauths: 0,
+    recovers: [],
+    avatar,            // whether the account has a profile photo in Storage
     challenges: 0,
     unknown: [],
     metadata: language ? { language } : {},
@@ -200,7 +211,9 @@ export async function fakeHub(page, options = {}) {
     const path = url.pathname;
     const method = req.method();
     const json = (status, body) => route.fulfill({ status, contentType: 'application/json', body: body === null ? '' : JSON.stringify(body) });
-    db.requests.push({ method, path, search: url.search, headers: req.headers(), body: req.postDataJSON?.() ?? null });
+    // A photo upload is binary, not JSON: it is logged without a body.
+    const body = (() => { try { return req.postDataJSON?.() ?? null; } catch { return null; } })();
+    db.requests.push({ method, path, search: url.search, headers: req.headers(), body });
 
     if (method === 'POST' && path === '/auth/v1/token') {
       if (url.searchParams.get('grant_type') === 'refresh_token') {
@@ -217,6 +230,12 @@ export async function fakeHub(page, options = {}) {
     if (path === '/auth/v1/user' && method === 'GET') return json(200, user());
     if (path === '/auth/v1/user' && method === 'PUT') {
       const body = req.postDataJSON();
+      if (body.email !== undefined) {
+        // An email change needs the code of reauthenticate().
+        if (body.nonce !== REAUTH_CODE) return json(422, { code: 'reauth_nonce_missing', msg: 'Invalid nonce' });
+        db.emailChanges.push(body.email);
+        return json(200, user());
+      }
       db.metadataUpdates.push(body);
       db.metadata = { ...db.metadata, ...(body.data || {}) };
       return json(200, user());
@@ -247,9 +266,34 @@ export async function fakeHub(page, options = {}) {
       const redirect = db.authorization?.redirects?.[action];
       return json(200, { redirect_url: redirect });
     }
+    if (method === 'POST' && path.startsWith('/storage/v1/object/avatars/')) {
+      db.uploads.push({ path, type: req.headers()['content-type'], upsert: req.headers()['x-upsert'] });
+      db.avatar = true;
+      return json(200, { Key: `avatars${path.slice('/storage/v1/object/avatars'.length)}` });
+    }
+    if (method === 'POST' && path.startsWith('/storage/v1/object/sign/avatars/')) {
+      if (!db.avatar) return json(400, { statusCode: '404', error: 'not_found', message: 'Object not found' });
+      return json(200, { signedURL: `/object/sign/avatars/u1/avatar.jpg?token=fake-${db.uploads.length}` });
+    }
+    if (method === 'GET' && path.startsWith('/storage/v1/object/sign/avatars/')) {
+      return route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1PX });
+    }
     if (method === 'DELETE' && path.startsWith('/storage/v1/object/avatars/')) {
       db.deletes.push(path);
+      db.avatar = false;
       return json(200, {});
+    }
+    if (method === 'GET' && path === '/auth/v1/reauthenticate') {
+      db.reauths += 1;
+      return json(200, {});
+    }
+    if (method === 'POST' && path === '/auth/v1/recover') {
+      db.recovers.push(req.postDataJSON().email);
+      return json(200, {});
+    }
+    if (method === 'POST' && path === '/auth/v1/logout' && url.searchParams.get('scope') === 'others') {
+      db.logouts.push('others');
+      return json(204, null);
     }
     if (method === 'POST' && path === '/rest/v1/rpc/delete_my_account') {
       db.rpcs.push({ path, profile: req.headers()['content-profile'] });

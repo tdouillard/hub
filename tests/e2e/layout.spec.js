@@ -25,14 +25,16 @@ test.describe('375 px wide (phone)', () => {
     expect(await noHorizontalScroll(page)).toBe(true);
   });
 
-  test('the delete dialog fits the screen', async ({ page }) => {
+  test('the account page does not scroll sideways, the delete section included', async ({ page }) => {
     await fakeHub(page, { session: true, access: {} });
-    await page.goto('/');
-    await page.click('#menu-btn');
-    await page.getByRole('button', { name: 'Delete my account everywhere' }).click();
-    const box = await page.locator('#dlg-delete').boundingBox();
+    await page.goto('/account/');
+    const danger = page.locator('#hub-settings-danger');
+    await danger.scrollIntoViewIfNeeded();
+    await expect(danger).toBeVisible();
+    const box = await danger.boundingBox();
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(375);
+    expect(await noHorizontalScroll(page)).toBe(true);
   });
 });
 

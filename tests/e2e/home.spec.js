@@ -177,47 +177,6 @@ test('sign out of all apps asks first, then calls the global logout and returns 
   expect(logout.headers.authorization).toMatch(/^Bearer /);
 });
 
-test('delete everywhere keeps its red button disabled until the email matches', async ({ page }) => {
-  const db = await fakeHub(page, { access: {} });
-  await page.goto('/');
-  await signIn(page);
-  await page.click('#menu-btn');
-  await page.getByRole('button', { name: 'Delete my account everywhere' }).click();
-  const dialog = page.locator('#dlg-delete');
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText('Your access to every app and the data you stored in them');
-  await expect(dialog).toContainText('Your profile photo');
-  const confirm = dialog.getByRole('button', { name: 'Delete everywhere' });
-  await expect(confirm).toBeDisabled();
-  await page.fill('#del-email', 'me@exampl');
-  await expect(confirm).toBeDisabled();
-  await page.fill('#del-email', 'ME@example.com');
-  await expect(confirm).toBeEnabled();
-  expect(db.rpcs).toEqual([]);
-});
-
-test('delete everywhere: password again, avatar removed, account RPC called, back to sign-in', async ({ page }) => {
-  const db = await fakeHub(page, { access: {} });
-  await page.goto('/');
-  await signIn(page);
-  await page.click('#menu-btn');
-  await page.getByRole('button', { name: 'Delete my account everywhere' }).click();
-  const dialog = page.locator('#dlg-delete');
-  await page.fill('#del-password', 'wrong-password');
-  await page.fill('#del-email', 'me@example.com');
-  await dialog.getByRole('button', { name: 'Delete everywhere' }).click();
-  await expect(page.locator('#del-pw-err')).toContainText('The email or password is not right.');
-  expect(db.rpcs).toEqual([]);
-
-  await page.fill('#del-password', 'correct-password');
-  await dialog.getByRole('button', { name: 'Delete everywhere' }).click();
-  await expect(page.locator('#view-signin')).toBeVisible();
-  await expect(page.locator('#toast')).toContainText('Your account was deleted.');
-  expect(db.deletes).toEqual(['/storage/v1/object/avatars/u1/avatar.jpg']);
-  expect(db.rpcs).toEqual([{ path: '/rest/v1/rpc/delete_my_account', profile: 'public' }]);
-  expect(await page.evaluate(() => localStorage.getItem('hub.session'))).toBeNull();
-});
-
 test('when the sign-in service cannot be reached, the launcher still shows with a notice and Retry', async ({ page }) => {
   await fakeHub(page, { session: true, access: { alpha: 'member' }, refresh: 'offline' });
   await page.goto('/');

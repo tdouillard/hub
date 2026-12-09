@@ -90,14 +90,12 @@
             </div>
           </div>
           <div class="pb-menu__section" id="menu-links">
+            <a class="pb-btn pb-btn--ghost" id="account-settings" href="account/" data-i18n="accountSettings">Account settings</a>
             <a class="pb-btn pb-btn--ghost" id="manage-access" href="admin/" hidden></a>
           </div>
           <div class="pb-menu__section">
             <button class="pb-btn pb-btn--danger" type="button" data-action="ask-signout">
               <span data-icon="logout"></span><span data-i18n="signOutAll">Sign out of all apps</span>
-            </button>
-            <button class="pb-btn pb-btn--danger" type="button" data-action="ask-delete">
-              <span data-icon="trash"></span><span data-i18n="deleteAll">Delete my account everywhere</span>
             </button>
           </div>
         </div>
@@ -155,33 +153,6 @@
   <div class="sheet__actions">
     <button class="btn" type="button" data-action="close-dialog" data-i18n="cancel">Cancel</button>
     <button class="btn btn--danger-fill" type="button" data-action="signout" data-i18n="signOut">Sign out</button>
-  </div>
-</dialog>
-
-<dialog class="sheet" id="dlg-delete" aria-labelledby="del-title" aria-describedby="del-body">
-  <h2 class="sheet__title sheet__title--danger" id="del-title" data-i18n="delTitle">Delete your account everywhere?</h2>
-  <div class="sheet__form">
-    <p class="sheet__body" id="del-body" data-i18n="delBody">This permanently deletes:</p>
-    <ul class="sheet__list">
-      <li data-i18n="delItemApps">Your access to every app and the data you stored in them</li>
-      <li data-i18n="delItemPhoto">Your profile photo</li>
-    </ul>
-    <p class="sheet__body" data-i18n="delWarn">This cannot be undone.</p>
-    <div class="field">
-      <label for="del-password" data-i18n="password">Password</label>
-      <input class="input" id="del-password" type="password" autocomplete="current-password" aria-describedby="del-pw-help del-pw-err">
-      <p class="sheet__body" id="del-pw-help" data-i18n="delPwHelp">Enter your password to confirm it is you.</p>
-      <p class="field-error" id="del-pw-err" hidden><span data-icon="alert"></span><span id="del-pw-err-text"></span></p>
-    </div>
-    <div class="field">
-      <label for="del-email" id="del-email-label"></label>
-      <input class="input" id="del-email" type="email" autocomplete="off" spellcheck="false">
-    </div>
-    <p class="field-error" id="del-err" hidden><span data-icon="alert"></span><span id="del-err-text"></span></p>
-  </div>
-  <div class="sheet__actions">
-    <button class="btn" type="button" data-action="close-dialog" data-i18n="cancel">Cancel</button>
-    <button class="btn btn--danger-fill" type="button" id="del-btn" data-action="delete" disabled data-i18n="delConfirm">Delete everywhere</button>
   </div>
 </dialog>
 

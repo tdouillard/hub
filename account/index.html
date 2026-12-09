@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://mjmgvomutmbvrkipszlv.supabase.co; img-src 'self' data: blob: https://mjmgvomutmbvrkipszlv.supabase.co; style-src 'self'; script-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex">
+<title>Account · Hub</title>
+<script src="/src/framebust.js"></script>
+<script src="/src/theme-boot.js"></script>
+<link rel="stylesheet" href="/vendor/pebble/tokens.css">
+<link rel="stylesheet" href="/vendor/pebble/button.css">
+<link rel="stylesheet" href="/vendor/pebble/form.css">
+<link rel="stylesheet" href="/vendor/pebble/dropdown.css">
+<link rel="stylesheet" href="/vendor/pebble/menu.css">
+<link rel="stylesheet" href="/vendor/pebble/appbar.css">
+<link rel="stylesheet" href="/vendor/pebble/settings.css">
+<link rel="stylesheet" href="/styles/fonts.css">
+<link rel="stylesheet" href="/styles/hub.css">
+<link rel="stylesheet" href="/styles/account.css">
+<script src="/config.js"></script>
+<script type="module" src="/src/account.js"></script>
+</head>
+<body>
+
+<hub-app-header app-name="Hub" home-href="/"><span slot="icon" data-icon="hub"></span></hub-app-header>
+
+<!-- ===================== SIGN-IN (signed out) ===================== -->
+<main class="signin__main" id="view-signin" hidden>
+  <div class="signin__col">
+    <div>
+      <div class="brand">
+        <span class="icon-tile brand__mark" data-icon="hub"></span>
+        <h1 class="brand__name" data-i18n="account.title">Account</h1>
+      </div>
+      <p class="signin__lead" data-i18n="account.signinLead">Sign in to manage your account.</p>
+    </div>
+    <div id="signin-slot"></div>
+  </div>
+</main>
+
+<!-- ===================== ACCOUNT (signed in) ===================== -->
+<main class="page account" id="view-account" hidden>
+  <p class="account__back" id="back-line" hidden>
+    <a class="btn btn--sm" id="back-link" href="/"></a>
+  </p>
+  <div class="notice" id="offline" role="status" hidden>
+    <span data-icon="alert"></span>
+    <span class="notice__text" data-i18n="offline">Can't reach the sign-in service. Your apps may ask you to sign in.</span>
+  </div>
+  <div id="settings-slot"></div>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

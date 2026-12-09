@@ -13,4 +13,9 @@ export {
   prefsCookieString, getLang, getTheme, setLang, setTheme, applyTheme, applyLang, onPrefsChange,
   setPrefsEnvironment, resetPrefsEnvironment,
 } from './prefs.js';
+export { KIT_STRINGS, kitText, resolveLabel } from './i18n.js';
+export {
+  FIELD_TYPES, normalizeSchema, defaultsOf, coerceValue, validateField, mergeDefaults, createDeviceStore, createAccountStore,
+  storeFor, loadAppSettings,
+} from './settings-schema.js';
 export { defineHubElements } from './elements/index.js';

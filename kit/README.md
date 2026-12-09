@@ -111,19 +111,94 @@ onPrefsChange(() => applyTheme());
 
 ### Web Components (`elements/`)
 
-`defineHubElements()` registers the two elements below. Safe to call twice; returns `false` outside a browser.
+`defineHubElements()` registers the four elements below. Safe to call twice; returns `false` outside a browser.
 
-- `<hub-profile-menu>`: the avatar button and its menu (Pebble classes `pb-menu-wrap`, `pb-menu`, `pb-btn`). Shows who is signed in,
-  an *Open Hub* link, a language select (en, fr, de), an *Account* link to `accountUrl()`, the app's own item when the attribute
-  `settings-label` is set, and sign in or sign out. Set `el.auth = createAuth(...)` and optionally `el.labels = { … }`
-  (strings from the app's translations; English defaults). Events, bubbling: `hub-signin`, `hub-signout`, `hub-language` (`{ lang }`),
-  `hub-settings`, `hub-error` (`{ error }`). Escape and a click outside close it; it is keyboard accessible. All text is set with
-  `textContent`.
+- `<hub-profile-menu>`: the avatar button and its menu (Pebble classes `pb-menu-wrap`, `pb-menu`, `pb-btn`, `pb-seg`). Shows who is
+  signed in, an *Open Hub* link, a language select (en, fr, de), a theme switch (light, dark), an *Account* link to `accountUrl()`,
+  the app's *Settings* item (shown by default; the attribute `settings-label` changes its text, `no-settings` hides it), and sign
+  in or sign out. Set `el.auth = createAuth(...)` and optionally `el.labels = { … }` (flat keys: `menu`, `signedInAs`,
+  `notSignedIn`, `openHub`, `account`, `language`, `theme`, `light`, `dark`, `settings`, `signIn`, `signOut`; English defaults).
+  Events, bubbling: `hub-signin`, `hub-signout`, `hub-language` (`{ lang }`), `hub-theme` (`{ theme }`), `hub-settings`,
+  `hub-error` (`{ error }`). Escape and a click outside close it; it is keyboard accessible. All text is set with `textContent`.
+- `<hub-app-header>`: the top bar of an app (Pebble `pb-appbar`). Attributes `app-name`, `app-icon` (an emoji or short text,
+  optional) and `home-href` (default `./`). Properties `auth` and `labels` go to its account menu, available as `el.menu`.
+  Children with `slot="actions"` (the app's own buttons) are moved before the menu on first connect. A child with
+  `slot="icon"` (an SVG or an `<img>`) goes in the icon tile instead of the `app-icon` text.
 - `<hub-no-access>`: the card for a user without access. Attributes `hub-url` (default the Hub) and `app-name` (put in place of
   `{app}`). Property `labels`: `{ title, text, back, app }`.
+- `<hub-settings>`: the settings page (see *The settings page* below).
 
 The elements use Pebble's class names. The app must load Pebble's CSS itself (from the shared style package, copied with its
-own vendor script).
+own vendor script), including `settings.css` and `appbar.css`.
+
+### The settings page
+
+Every app has the same settings page. `<hub-settings>` shows, in order: an **Account** section (who is signed in, *Manage account
+on Hub*, sign out; built in, unless `account: 'none'`), **Preferences** (language and theme, shared by all apps; unless
+`preferences: false`), then the app's own sections from a schema. The side nav lists the sections; on a narrow screen it is a
+row of tabs. The schema is checked and filled with defaults by `normalizeSchema` (`settings-schema.js`), and the values are
+stored on the device by default.
+
+```js
+import { SupabaseClient, createAuth, defineHubElements, loadAppSettings } from 'hub/kit';
+
+defineHubElements();
+const settings = document.querySelector('hub-settings');
+settings.auth = auth;                        // createAuth(...), or null
+settings.config = {
+  appId: 'my-app',                           // required: letters, digits, '_' and '-'
+  title: { en: 'Settings', fr: 'Réglages', de: 'Einstellungen' },   // optional: the page title
+  subtitle: 'Your preferences for this app.',                        // optional
+  account: 'link',                           // 'link' (default) or 'none'
+  preferences: true,                         // true (default, first), 'after' (after the app's sections, before danger ones), false
+  store: 'device',                           // 'device' (default), 'account', or { load(), save(values) }
+  sections: [
+    {
+      id: 'display', title: 'Display', icon: '🖥️', hint: 'How the app looks.',
+      fields: [
+        { key: 'density', type: 'segmented', label: 'Density', default: 'comfortable',
+          options: [{ value: 'compact', label: 'Compact' }, { value: 'comfortable', label: 'Comfortable' }] },
+        { key: 'showHints', type: 'toggle', label: 'Show hints', hint: 'Small tips next to the forms.', default: true },
+      ],
+    },
+    {
+      id: 'reports', title: 'Reports', icon: '📊',
+      fields: [
+        { key: 'weekStart', type: 'select', label: 'Week starts on', options: ['Monday', 'Sunday'] },
+        { key: 'rowsPerPage', type: 'number', label: 'Rows per page', min: 5, max: 100, step: 5, default: 20 },
+        { key: 'footer', type: 'text', label: 'Report footer', maxLength: 80, required: false,
+          validate: (value) => (value.includes('<') ? 'No angle brackets.' : null) },
+        { key: 'accent', type: 'color', label: 'Accent color', default: '#3366ff' },
+      ],
+    },
+    {
+      id: 'advanced', title: 'Advanced', icon: '🧪', danger: true,
+      render(container, ctx) {                 // ctx: { lang, t, values, set, auth, element }
+        const button = document.createElement('button');
+        button.className = 'pb-btn pb-btn--ghost';
+        button.type = 'button';
+        button.textContent = 'Reset the report layout';
+        button.addEventListener('click', () => ctx.set('footer', ''));
+        container.replaceChildren(button);
+        return () => button.remove();          // optional cleanup, run before a re-render and on disconnect
+      },
+    },
+  ],
+};
+```
+
+- A field's `type` is one of `toggle`, `select`, `segmented`, `number`, `text`, `color`. Its `label`, `hint` and option labels
+  are strings, or `{ en, fr, de }` objects.
+- A change is checked, then saved: a refused value shows its message next to the control and is not saved. The page's own
+  messages (*Saved*, *Could not save. Try again.*, and the validation texts) are translated by the kit.
+- Events, bubbling from the element: `hub-settings-change` (`{ key, value, values }`), `hub-settings-error` (`{ key, error }`),
+  `hub-language`, `hub-theme`, `hub-error`.
+- Properties: `values` (a copy of the saved values), `schema` (the normalized schema). `show(sectionId)` opens a section.
+- The attribute `hash-nav` makes `#settings/<section id>` open that section, and keeps the hash up to date when the tabs are used.
+- `labels` overrides the page's strings by translation key, for example `{ 'settings.title': 'Réglages' }`.
+- A `store` of `'account'` keeps the values in the user's account metadata (`user_metadata.apps.<appId>`), so it needs the
+  `client` property (the app's `SupabaseClient`). `loadAppSettings(config, { client })` does the same for code outside the element.
+- An invalid config is logged, and the page shows the error message in place of the settings.
 
 ## The callback page
 
@@ -158,7 +233,8 @@ const client = new SupabaseClient({
 const auth = createAuth(client, { appId: 'my-app', hubUrl: 'https://hub.tdouillard.fr/' });
 
 defineHubElements();
-document.querySelector('hub-profile-menu').auth = auth;
+document.querySelector('hub-app-header').auth = auth;      // the brand, the app's buttons and the account menu
+document.querySelector('hub-app-header').labels = { signOut: 'Déconnexion' };   // optional, from the app's translations
 document.documentElement.lang = getLang(auth.user);
 applyTheme();
 onPrefsChange(() => applyTheme());
@@ -169,13 +245,22 @@ const rows = await client.rest('/items?select=*');
 const report = await client.functions('weekly-report', { method: 'POST', body: { week: 12 } });
 ```
 
+The page's header is one element. Its markup, for an app without a bundler:
+
+```html
+<hub-app-header app-name="My app" app-icon="📊" home-href="./">
+  <button slot="actions" class="pb-btn pb-btn--ghost" type="button">New report</button>
+</hub-app-header>
+<hub-settings hash-nav></hub-settings>      <!-- on the settings page; its config is set from JavaScript -->
+```
+
 The Hub's `apps.json` names the app's id, its URL and its OAuth client id; the app's own code uses the same values.
 
 ## Tests
 
 The kit is tested in Node (`npm test` at the Hub's root): `tests/unit/kit-*.test.js`, with a fake storage, a fake `fetch` and
-a fake document. The Web Components are tested through their pure helpers (`initialsOf`, `labelsWithDefaults`); the DOM part
-is not covered by the unit tests.
+a fake document. The Web Components are tested through their pure helpers (`initialsOf`, `labelsWithDefaults`, `navItems`,
+`fieldInputId`, `sectionDomId`); the DOM part is not covered by the unit tests.
 
 ## Changing the kit
 

@@ -9,17 +9,22 @@ import { getTheme, resetPrefsEnvironment, setPrefsEnvironment } from '../../kit/
 
 const root = new URL('../../', import.meta.url);
 const BOOT = readFileSync(new URL('src/theme-boot.js', root), 'utf8');
+/* The copy the kit ships for the apps (vendor/hub-kit/theme-boot.js). */
+const KIT_BOOT = readFileSync(new URL('kit/theme-boot.js', root), 'utf8');
 
 afterEach(() => resetPrefsEnvironment());
 
-function runBoot({ cookie = '', stored = null, dark = false, storageThrows = false, noMatchMedia = false }) {
+/* The code without the leading comment block. */
+const codeOf = (source) => source.replace(/\r\n/g, '\n').replace(/^\s*\/\*[\s\S]*?\*\/\s*/, '').trim();
+
+function runBoot({ cookie = '', stored = null, dark = false, storageThrows = false, noMatchMedia = false }, source = BOOT) {
   const attrs = {};
   const sandbox = {
     document: { cookie, documentElement: { setAttribute: (k, v) => { attrs[k] = v; } } },
     localStorage: { getItem: (k) => { if (storageThrows) throw new Error('blocked'); return k === 'hub.theme' ? stored : null; } },
   };
   sandbox.window = { matchMedia: noMatchMedia ? undefined : () => ({ matches: dark }) };
-  vm.runInNewContext(BOOT, sandbox);
+  vm.runInNewContext(source, sandbox);
   return attrs['data-theme'];
 }
 
@@ -54,7 +59,14 @@ for (const [name, c] of Object.entries(CASES)) {
   test(`theme-boot gives the same theme as getTheme(): ${name}`, () => {
     assert.equal(runBoot(c), kitTheme(c));
   });
+  test(`the kit copy of theme-boot gives the same theme as getTheme(): ${name}`, () => {
+    assert.equal(runBoot(c, KIT_BOOT), kitTheme(c));
+  });
 }
+
+test('kit/theme-boot.js and src/theme-boot.js have the same code (only the comments differ)', () => {
+  assert.equal(codeOf(KIT_BOOT), codeOf(BOOT));
+});
 
 test('every Hub page loads theme-boot.js synchronously, before its stylesheets and module scripts', () => {
   for (const page of ['index.html', 'admin/index.html', 'signout/index.html', 'oauth/consent/index.html']) {

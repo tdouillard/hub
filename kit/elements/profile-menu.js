@@ -1,16 +1,20 @@
 /* <hub-profile-menu>: the account menu of an app, in the Pebble popover style (pb-menu-wrap, pb-menu, pb-btn).
    Light DOM, no shadow root. Everything it shows is set with textContent: no data is ever parsed as HTML.
+   The menu lists: who is signed in, the language and theme switches (shared by all apps), the links to the Hub and to the
+   account page, the app's Settings item, and sign in or sign out.
 
    Properties (set from JavaScript):
      auth    the object from createAuth() (kit/auth.js): who is signed in, hubUrl, accountUrl(), signIn(), signOut()
-     labels  { menu, signedInAs, notSignedIn, openHub, account, language, signIn, signOut }: strings from the host app's
-             translations; the English defaults fill what is missing.
+     labels  { menu, signedInAs, notSignedIn, openHub, account, language, theme, light, dark, settings, signIn, signOut }:
+             strings from the host app's translations; the English defaults fill what is missing.
    Attributes:
-     settings-label  when set, an item with this text is shown; clicking it fires `hub-settings` (the app's own Settings).
-   Events (bubbling, from the element): hub-signin, hub-signout, hub-language ({ lang }), hub-settings, hub-error ({ error }).
+     settings-label  the text of the app's Settings item (default: labels.settings, "Settings").
+     no-settings     when set, the Settings item is not shown.
+   Events (bubbling, from the element): hub-signin, hub-signout, hub-language ({ lang }), hub-theme ({ theme }),
+   hub-settings (clicking the Settings item), hub-error ({ error }).
    Keyboard: the avatar opens and closes the menu (Enter or Space); Escape closes it and returns focus to the avatar; a click
    or a focus outside closes it too. The trigger carries aria-haspopup and aria-expanded. */
-import { getLang, LANGS, onPrefsChange, setLang } from '../prefs.js';
+import { getLang, getTheme, LANGS, onPrefsChange, setLang, setTheme, THEMES } from '../prefs.js';
 import { DEFAULT_HUB_URL } from '../oauth.js';
 
 const Base = globalThis.HTMLElement ?? class {};
@@ -24,6 +28,10 @@ export const DEFAULT_LABELS = Object.freeze({
   language: 'Language',
   signIn: 'Sign in',
   signOut: 'Sign out',
+  theme: 'Theme',
+  light: 'Light',
+  dark: 'Dark',
+  settings: 'Settings',
 });
 
 const LANG_NAMES = { en: 'English', fr: 'Français', de: 'Deutsch' };
@@ -65,6 +73,7 @@ export class HubProfileMenu extends Base {
   #trigger = null;
   #menu = null;
   #select = null;
+  #themeButtons = [];
   #unsubscribe = null;
 
   set auth(value) { this.#auth = value; this.#render(); }
@@ -85,7 +94,7 @@ export class HubProfileMenu extends Base {
     this.addEventListener('keydown', this.#onKeydown);
     this.addEventListener('focusout', this.#onFocusOut);
     document.addEventListener('click', this.#onDocumentClick);
-    this.#unsubscribe = onPrefsChange(() => this.#syncLanguage());
+    this.#unsubscribe = onPrefsChange(() => this.#syncPrefs());
     this.#render();
   }
 
@@ -118,8 +127,11 @@ export class HubProfileMenu extends Base {
     if (this.#menu) this.#menu.hidden = !open;
   }
 
-  #syncLanguage() {
+  /* Shows the language and theme in effect, whichever control or page changed them. */
+  #syncPrefs() {
     if (this.#select) this.#select.value = getLang();
+    const theme = getTheme();
+    for (const button of this.#themeButtons) button.setAttribute('aria-pressed', String(button.dataset.theme === theme));
   }
 
   #emit(name, detail) {
@@ -182,6 +194,22 @@ export class HubProfileMenu extends Base {
     group.append(langLabel, this.#select);
     items.push(group);
 
+    const themeId = `${this.#menuId}-theme`;
+    const themeLabel = el('span', 'pb-menu__label', { id: themeId });
+    themeLabel.textContent = L.theme;
+    const current = getTheme();
+    const seg = el('div', 'pb-seg', { role: 'group', 'aria-labelledby': themeId });
+    this.#themeButtons = THEMES.map((theme) => {
+      const button = el('button', '', { type: 'button', 'data-theme': theme, 'aria-pressed': String(theme === current) });
+      button.textContent = L[theme];
+      button.addEventListener('click', () => this.#emit('hub-theme', { theme: setTheme(theme) }));
+      return button;
+    });
+    seg.append(...this.#themeButtons);
+    const themeGroup = el('div', 'pb-menu__group', { role: 'group', 'aria-labelledby': themeId });
+    themeGroup.append(themeLabel, seg);
+    items.push(themeGroup);
+
     const links = el('div', 'pb-menu__section');
     const hub = el('a', 'pb-btn pb-btn--ghost', { href: auth.hubUrl || DEFAULT_HUB_URL });
     hub.textContent = L.openHub;
@@ -193,11 +221,10 @@ export class HubProfileMenu extends Base {
     }
     items.push(links);
 
-    const settingsLabel = this.getAttribute('settings-label');
     const actions = el('div', 'pb-menu__section');
-    if (settingsLabel) {
+    if (!this.hasAttribute('no-settings')) {
       const settings = el('button', 'pb-btn pb-btn--ghost', { type: 'button' });
-      settings.textContent = settingsLabel;
+      settings.textContent = this.getAttribute('settings-label') || L.settings;
       settings.addEventListener('click', () => {
         this.#setOpen(false);
         this.#emit('hub-settings', {});

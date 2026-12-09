@@ -1,0 +1,10 @@
+/* Account page (account/index.html): only the layout around <hub-settings>. The settings page itself is Pebble
+   (vendor/pebble/settings.css). No inline styles: the Content-Security-Policy forbids them. */
+
+.account { display: block; max-width: 1100px; margin-inline: auto; padding: var(--pb-s5) var(--pb-s4) var(--pb-s6); }
+.account__back { margin-bottom: var(--pb-s4); }
+.account .notice { margin-bottom: var(--pb-s4); }
+
+/* Status lines under the controls of the settings sections (the outcome of a save or an action). */
+.account-status { color: var(--pb-mute); font-size: var(--pb-fs-sm); min-height: 1.2em; }
+.account-status--error { color: var(--pb-bad-text); }

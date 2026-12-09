@@ -1,0 +1,70 @@
+/* =====================================================================
+   PEBBLE – app bar: the sticky header of a web app (brand on the left,
+   app buttons and the profile menu on the right).
+     <header class="pb-appbar">
+       <div class="pb-appbar__inner">
+         <a class="pb-appbar__brand" href="./">
+           <span class="pb-appbar__icon">🧭</span><span class="pb-appbar__name">Expense split</span>
+         </a>
+         <div class="pb-appbar__actions"><button class="pb-btn pb-btn--sm">…</button></div>
+       </div>
+     </header>
+   ===================================================================== */
+
+.pb-appbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  width: 100%;
+  padding: calc(env(safe-area-inset-top) + var(--pb-s3)) var(--pb-s4) var(--pb-s3);
+  background: var(--pb-bg);
+  box-shadow: 0 6px 14px var(--pb-elev);
+}
+.pb-appbar__inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--pb-s3);
+  min-width: 0;
+}
+.pb-appbar__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--pb-s3);
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.pb-appbar__brand:focus-visible { outline: 2px solid var(--pb-accent); outline-offset: 4px; border-radius: var(--pb-r1); }
+.pb-appbar__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--pb-r1);
+  background: var(--pb-accent-soft);
+  color: var(--pb-accent);
+  font-size: 18px;
+  line-height: 1;
+}
+.pb-appbar__name {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--pb-font-display);
+  font-weight: 800;
+  font-size: 1.1rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pb-appbar__actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--pb-s2);
+  min-width: 0;
+}

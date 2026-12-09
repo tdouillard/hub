@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HubAuth, ApiError, SESSION_KEY } from '../../src/auth.js';
+import { HubAuth, ApiError, SESSION_KEY, safeReturn, avatarProblem, AVATAR_MAX_BYTES } from '../../src/auth.js';
+import { ALPHA, BETA } from '../fixtures/registry.js';
 
 const URL_ = 'https://project.example.co';
 
@@ -150,6 +151,121 @@ test('mfaFactor returns the verified TOTP factor only', async () => {
   ]);
   const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn, now: () => 1_000_000 });
   assert.equal((await auth.mfaFactor()).id, 'f1');
+});
+
+const ORIGIN = 'https://hub.tdouillard.fr';
+const APPS = [ALPHA, BETA];
+
+test('safeReturn accepts a path of this site and the URL of a registered app', () => {
+  assert.deepEqual(safeReturn('/', APPS, ORIGIN), { href: 'https://hub.tdouillard.fr/', appId: '' });
+  assert.deepEqual(safeReturn('/admin/?x=1', APPS, ORIGIN), { href: 'https://hub.tdouillard.fr/admin/?x=1', appId: '' });
+  assert.deepEqual(safeReturn(ALPHA.url, APPS, ORIGIN), { href: ALPHA.url, appId: ALPHA.id });
+  assert.deepEqual(safeReturn(`${ALPHA.url}some/page?q=1`, APPS, ORIGIN), { href: `${ALPHA.url}some/page?q=1`, appId: ALPHA.id });
+});
+
+test('safeReturn ignores anything else: other hosts, protocol-relative paths, schemes, garbage, no value', () => {
+  const refused = [
+    'https://evil.example.test/',
+    'https://alpha.example.test.evil.example/',
+    'http://alpha.example.test/',
+    '//evil.example.test/',
+    '/\\evil.example.test/',
+    'javascript:alert(1)',
+    'data:text/html,hi',
+    'not a url',
+    'https://hub.tdouillard.fr/account/',
+    '',
+    null,
+    undefined,
+    42,
+  ];
+  for (const value of refused) assert.equal(safeReturn(value, APPS, ORIGIN), null, String(value));
+});
+
+test('safeReturn with no app list only accepts paths of this site', () => {
+  assert.equal(safeReturn(ALPHA.url, [], ORIGIN), null);
+  assert.deepEqual(safeReturn('/x', undefined, ORIGIN), { href: 'https://hub.tdouillard.fr/x', appId: '' });
+});
+
+test('avatarProblem accepts JPEG, PNG and WebP up to 2 MB and names the problem otherwise', () => {
+  assert.equal(avatarProblem({ type: 'image/png', size: 10 }), '');
+  assert.equal(avatarProblem({ type: 'image/webp', size: AVATAR_MAX_BYTES }), '');
+  assert.equal(avatarProblem({ type: 'image/gif', size: 10 }), 'account.photoType');
+  assert.equal(avatarProblem({ type: 'image/jpeg', size: AVATAR_MAX_BYTES + 1 }), 'account.photoSize');
+});
+
+test('uploadAvatar posts the Blob to <uid>/avatar.jpg with upsert', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify(session({ expires_at: 2_000_000 })) });
+  const calls = [];
+  const fetchFn = async (url, init = {}) => {
+    calls.push({ url, init });
+    return { ok: true, status: 200, text: async () => '{"Key":"avatars/u1/avatar.jpg"}' };
+  };
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn, now: () => 1_000_000 });
+  await auth.uploadAvatar(new Blob(['jpeg-bytes'], { type: 'image/jpeg' }));
+  assert.equal(calls[0].url, `${URL_}/storage/v1/object/avatars/u1/avatar.jpg`);
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.headers['x-upsert'], 'true');
+  assert.equal(calls[0].init.headers['Content-Type'], 'image/jpeg');
+  assert.ok(calls[0].init.body instanceof Blob);
+});
+
+test('avatarUrl signs the photo path and returns the full URL; no photo gives an empty string', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify(session({ expires_at: 2_000_000 })) });
+  const { fetchFn, requests } = scriptedFetch([
+    ['/storage/v1/object/sign/avatars/u1/avatar.jpg', { body: { signedURL: '/object/sign/avatars/u1/avatar.jpg?token=t1' } }],
+  ]);
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn, now: () => 1_000_000 });
+  assert.equal(await auth.avatarUrl(), `${URL_}/storage/v1/object/sign/avatars/u1/avatar.jpg?token=t1`);
+  assert.deepEqual(requests[0].body, { expiresIn: 3600 });
+
+  const none = scriptedFetch([['/storage/v1/object/sign/', { status: 400, body: { message: 'Object not found' } }]]);
+  const empty = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn: none.fetchFn, now: () => 1_000_000 });
+  assert.equal(await empty.avatarUrl(), '');
+});
+
+test('removeAvatar deletes the signed-in user photo', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify(session({ expires_at: 2_000_000 })) });
+  const { fetchFn, requests } = scriptedFetch([['/storage/v1/object/avatars/u1/avatar.jpg', { status: 200, body: {} }]]);
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn, now: () => 1_000_000 });
+  await auth.removeAvatar();
+  assert.equal(requests[0].method, 'DELETE');
+  assert.equal(requests[0].path, '/storage/v1/object/avatars/u1/avatar.jpg');
+});
+
+test('reauthenticate is a GET with the user token; changeEmail sends the email and the code as nonce', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify(session({ expires_at: 2_000_000 })) });
+  const { fetchFn, requests } = scriptedFetch([
+    ['/auth/v1/reauthenticate', { status: 200, body: {} }],
+    ['/auth/v1/user', { body: { id: 'u1', email: 'new@example.com' } }],
+  ]);
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn, now: () => 1_000_000 });
+  await auth.reauthenticate();
+  await auth.changeEmail('new@example.com', '654321');
+  assert.equal(requests[0].method, 'GET');
+  assert.equal(requests[0].headers.Authorization, 'Bearer access-1');
+  assert.equal(requests[1].method, 'PUT');
+  assert.deepEqual(requests[1].body, { email: 'new@example.com', nonce: '654321' });
+});
+
+test('signOutOthers ends the other sessions (scope=others) and keeps this browser signed in', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify(session({ expires_at: 2_000_000 })) });
+  const { fetchFn, requests } = scriptedFetch([['/auth/v1/logout?scope=others', { status: 204, body: null }]]);
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn, now: () => 1_000_000 });
+  await auth.signOutOthers();
+  assert.equal(requests[0].method, 'POST');
+  assert.equal(requests[0].path, '/auth/v1/logout?scope=others');
+  assert.notEqual(storage.getItem(SESSION_KEY), null);
+});
+
+test('resetPassword posts the email to /auth/v1/recover without a user token', async () => {
+  const storage = memoryStorage();
+  const { fetchFn, requests } = scriptedFetch([['/auth/v1/recover', { status: 200, body: {} }]]);
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn });
+  await auth.resetPassword('me@example.com');
+  assert.equal(requests[0].method, 'POST');
+  assert.deepEqual(requests[0].body, { email: 'me@example.com' });
+  assert.equal(requests[0].headers.Authorization, 'Bearer anon');
 });
 
 test('getAuthorization and consentAuthorization use the OAuth endpoints with the user token', async () => {
