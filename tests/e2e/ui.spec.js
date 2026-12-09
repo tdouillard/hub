@@ -147,3 +147,17 @@ test('the dropdown works in the dark theme at 375px without horizontal scroll', 
   expect(box.x + box.width).toBeLessThanOrEqual(375);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 });
+
+/* ----- no light flash: the saved theme is on <html> before the module scripts run (src/theme-boot.js) ----- */
+
+for (const path of ['/', '/admin/', '/signout/', '/oauth/consent/']) {
+  test(`the dark theme is applied before the module scripts run (${path})`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('hub.theme', 'dark'));
+    await page.route(/\/src\/[a-z]+\.js(\?.*)?$/, (route) => (/(framebust|theme-boot)\.js/.test(route.request().url()) ? route.continue() : route.abort()));
+    await page.goto(path);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const [r, g, b] = bg.match(/\d+/g).map(Number);
+    expect(r + g + b).toBeLessThan(300);
+  });
+}
