@@ -21,6 +21,16 @@
       "oauthClientId": "399a66fb-6293-4b18-a228-377a96fed59e"
     },
     {
+      "id": "learnings",
+      "kind": "app",
+      "name": { "en": "Learnings", "fr": "Learnings", "de": "Learnings" },
+      "description": { "en": "Learn languages with pixel-art mini-games", "fr": "Apprenez les langues avec des mini-jeux en pixel art", "de": "Sprachen lernen mit Pixel-Art-Minispielen" },
+      "icon": "quiz",
+      "url": "https://learnings.tdouillard.fr/",
+      "repo": "language-learning",
+      "oauthClientId": "33faf373-4a92-4ef5-9ba0-e75d597909fc"
+    },
+    {
       "id": "food", "kind": "app",
       "name": { "en": "Food tracking", "fr": "Suivi alimentaire", "de": "Ernährungstagebuch" },
       "description": { "en": "Track meals and weight toward your goal", "fr": "Suivez repas et poids vers votre objectif", "de": "Mahlzeiten und Gewicht auf dem Weg zum Ziel" },
