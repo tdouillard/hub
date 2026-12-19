@@ -1,5 +1,5 @@
 # Reusable: tells the consumer repos that a shared package has a new release (repository_dispatch shared-deps-release).
-# Called from a releasing repo (no checkout needed) with: uses: tdouillard/hub/.github/workflows/shared-deps-notify.yml@main
+# Called from a releasing repo (no checkout needed) with: uses: tdouillard/hub/.github/workflows/shared-deps-notify.yml@dev
 name: shared deps notify
 
 on:

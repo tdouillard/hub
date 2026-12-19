@@ -1,5 +1,8 @@
 # Hub
 
+[![tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ftdouillard%2Fhub%2Fbadges%2Ftests.json)](https://github.com/tdouillard/hub/actions/workflows/ci.yml)
+[![coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ftdouillard%2Fhub%2Fbadges%2Fcoverage.json)](https://github.com/tdouillard/hub/actions/workflows/ci.yml)
+
 The front door of the family apps, at **https://hub.tdouillard.fr**. Static site (HTML, CSS, ES modules; no build step, no framework) served by GitHub Pages.
 
 | Sign in | Your apps |
@@ -19,6 +22,7 @@ npm install        # Playwright, Nunito fonts, shared-style-lib
 npm run vendor     # copies Pebble CSS and fonts into vendor/ (commit the result)
 npm start          # http://localhost:3020
 npm test           # unit tests (node --test)
+npm run test:ci    # same, plus lcov.info and junit.xml for the badges
 npx playwright install chromium   # once
 npm run test:e2e   # browser tests against a fake Supabase and a fake registry
 ```
@@ -26,6 +30,31 @@ npm run test:e2e   # browser tests against a fake Supabase and a fake registry
 Pebble comes from the `shared-style-lib` dependency. To take a release: `npm update shared-style-lib && npm run vendor`, commit `vendor/` (`npm test` fails while it is out of sync). To try local style changes: `PEBBLE_DIR=../shared-style-lib/pebble/src npm run vendor`.
 
 `config.js` holds public values only: `supabaseUrl`, `supabaseKey` (publishable) and `devRedirectHosts` (`localhost`, `127.0.0.1`, allowed as redirect targets for development clients only).
+
+The default branch is `dev`, in this repo and in every app and project: branch from `dev`, open PRs into `dev`.
+
+## Test badges
+
+`.github/actions/test-badges` turns a JUnit report and an lcov file into two [shields.io endpoint](https://shields.io/badges/endpoint-badge) files, `tests.json` ("345 passed", red as soon as one test fails) and `coverage.json` (line coverage). On a push to the default branch it force-pushes them, as a single commit, to the repo's `badges` branch; on pull requests it only writes the job summary. No third-party service and no secret: the job's `GITHUB_TOKEN` is enough, with `permissions: contents: write`.
+
+In a repo's CI, after the tests (which must write `junit.xml` and `coverage/lcov.info`, and must not stop the job before this step):
+
+```yaml
+      - uses: tdouillard/hub/.github/actions/test-badges@dev
+        if: always()
+        with:
+          junit: junit.xml
+          lcov: coverage/lcov.info
+```
+
+Reporters: vitest `--reporter=default --reporter=junit --outputFile.junit=junit.xml --coverage` (lcov reporter on); node `--test --experimental-test-coverage --test-reporter=junit --test-reporter-destination=junit.xml --test-reporter=lcov --test-reporter-destination=lcov.info` (see `npm run test:ci`). README badges, with `<repo>` replaced:
+
+```md
+[![tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ftdouillard%2F<repo>%2Fbadges%2Ftests.json)](https://github.com/tdouillard/<repo>/actions/workflows/ci.yml)
+[![coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Ftdouillard%2F<repo>%2Fbadges%2Fcoverage.json)](https://github.com/tdouillard/<repo>/actions/workflows/ci.yml)
+```
+
+The badges show the last run on the default branch, a few minutes late (raw.githubusercontent and shields.io caches). Until the first run they show "invalid" or "inaccessible".
 
 ## The registry: `apps.json`
 
@@ -134,7 +163,7 @@ Every read and change is a `POST /rest/v1/rpc/access_*` with the administrator's
 
 ## Deploy and security
 
-1. Pages: deploy from `main`, folder `/`. `CNAME` is `hub.tdouillard.fr` (OVH DNS: `hub CNAME tdouillard.github.io.`). Enable *Enforce HTTPS* once the certificate is issued.
+1. Pages: deploy from `dev`, folder `/`. `CNAME` is `hub.tdouillard.fr` (OVH DNS: `hub CNAME tdouillard.github.io.`). Enable *Enforce HTTPS* once the certificate is issued.
 2. Commit `vendor/` (Pebble and fonts). Do not commit `docs/` (design mockup, loads Google Fonts).
 
 - A Content-Security-Policy `<meta>` on every page: scripts, styles and fonts from this site only, requests only to the Supabase project and this site's `apps.json`; no inline scripts or styles.

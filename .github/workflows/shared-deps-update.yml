@@ -1,5 +1,5 @@
 # Reusable: updates the shared git dependencies of a consumer repo to their newest release in range, tests, and merges.
-# Called from a consumer repo with: uses: tdouillard/hub/.github/workflows/shared-deps-update.yml@main
+# Called from a consumer repo with: uses: tdouillard/hub/.github/workflows/shared-deps-update.yml@dev
 name: shared deps update
 
 on:
