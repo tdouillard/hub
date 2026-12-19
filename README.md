@@ -59,8 +59,10 @@ Pebble comes from the `shared-style-lib` dependency. To take a release: `npm upd
 A repo is listed when it is public, not a fork, not archived, not the repo of an app, and its README links to the Hub. The badge:
 
 ```md
-[![Hub](https://img.shields.io/badge/listed%20on-Hub-5b6cff)](https://hub.tdouillard.fr/)
+[![Hub](https://img.shields.io/badge/listed%20on-Hub-5b6cff)](https://tdouillard.github.io/hub/)
 ```
+
+The badge links to the GitHub Pages address, which redirects to https://hub.tdouillard.fr through `CNAME`. Links to either address count. The README structure every listed repo follows is in [`docs/readme-template.md`](docs/readme-template.md).
 
 A listed entry is removed when its repo is deleted, archived, made private or forked, or when the badge is gone. A renamed repo keeps its entry, with `repo` and `url` set to the new name. Only `url` and `repo` of existing entries are updated, so hand edits to name, description, kind and icon stay.
 

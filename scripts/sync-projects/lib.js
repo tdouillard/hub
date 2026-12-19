@@ -3,12 +3,14 @@
 export const OWNER = 'tdouillard';
 export const HUB_REPO = 'hub';
 export const HUB_URL = 'https://hub.tdouillard.fr/';
-export const BADGE = '[![Hub](https://img.shields.io/badge/listed%20on-Hub-5b6cff)](https://hub.tdouillard.fr/)';
+// The badge links to the GitHub Pages address of the Hub, which redirects to HUB_URL (CNAME).
+export const HUB_PAGES_URL = 'https://tdouillard.github.io/hub/';
+export const BADGE = `[![Hub](https://img.shields.io/badge/listed%20on-Hub-5b6cff)](${HUB_PAGES_URL})`;
 export const KINDS = ['tool', 'game'];
 export const LANGS = ['en', 'fr', 'de'];
 
-// A markdown link or an href to the Hub host (any case).
-const HUB_LINK_RE = /(\]\(|href=["'])https:\/\/hub\.tdouillard\.fr(?=[/?#)"'\s])/i;
+// A markdown link or an href to the Hub (any case): its custom domain or its GitHub Pages address.
+const HUB_LINK_RE = /(\]\(|href=["'])https:\/\/(hub\.tdouillard\.fr|tdouillard\.github\.io\/hub)(?=[/?#)"'\s])/i;
 const COMMENT_RE = /<!--\s*hub:([\s\S]*?)-->/;
 const ATTR_RE = /([a-z]+)=(?:"([^"]*)"|([^\s"]+))/g;
 const COMMENT_KEYS = ['id', 'name', 'kind', 'icon', ...LANGS];
