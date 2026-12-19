@@ -298,3 +298,14 @@ test('serializeCatalog uses the apps.json layout', () => {
   ].join('\n'));
   assert.equal(serializeCatalog({ apps: [], projects: [] }), '{\n  "apps": [],\n  "projects": []\n}\n');
 });
+
+test('a badge or a hub comment inside code is an example, not a listing', () => {
+  const readme = `# Docs\n\nShow it like this:\n\n\`\`\`md\n${BADGE}\n<!-- hub: kind=game icon=swords -->\n\`\`\`\n\nOr inline: \`${BADGE}\`\n`;
+  assert.equal(hasHubBadge(readme), false);
+  assert.deepEqual(parseHubComment(readme), {});
+  assert.equal(hasHubBadge(`${readme}\n${BADGE}\n`), true);
+});
+
+test('the hub repo itself is never added, even with the badge', () => {
+  assert.deepEqual(planSync({ catalog: catalogWith(), repos: [repo('hub')] }).add, []);
+});

@@ -1,6 +1,7 @@
 /* Pure helpers for the projects sync (no I/O). Used by sync.js and add-badges.js. */
 
 export const OWNER = 'tdouillard';
+export const HUB_REPO = 'hub';
 export const HUB_URL = 'https://hub.tdouillard.fr/';
 export const BADGE = '[![Hub](https://img.shields.io/badge/listed%20on-Hub-5b6cff)](https://hub.tdouillard.fr/)';
 export const KINDS = ['tool', 'game'];
@@ -32,15 +33,17 @@ const GAME_RE = /\b(game|quiz|puzzle|battl|play|escape|tetris|crossword|bracket|
 const valid = (v) => typeof v === 'string' && v.trim() !== '';
 const hasEveryLang = (o) => LANGS.every((lang) => valid(o?.[lang]));
 const clean = (s) => s.toLowerCase().replace(/[^a-z]/g, '');
+// Fenced code blocks and inline code are examples (like the Hub's own README), not a badge or a comment.
+const prose = (readme) => (typeof readme === 'string' ? readme : '').replace(/^(```|~~~)[\s\S]*?^\1/gm, '').replace(/`[^`\n]*`/g, '');
 
-// True when the README links to the Hub (markdown link or href).
+// True when the README links to the Hub (markdown link or href), outside code.
 export function hasHubBadge(readme) {
-  return typeof readme === 'string' && HUB_LINK_RE.test(readme);
+  return HUB_LINK_RE.test(prose(readme));
 }
 
-// The first `<!-- hub: ... -->` comment -> { id?, name?, kind?, icon?, en?, fr?, de? }, else {}.
+// The first `<!-- hub: ... -->` comment outside code -> { id?, name?, kind?, icon?, en?, fr?, de? }, else {}.
 export function parseHubComment(readme) {
-  const block = COMMENT_RE.exec(typeof readme === 'string' ? readme : '');
+  const block = COMMENT_RE.exec(prose(readme));
   const out = {};
   if (!block) return out;
   for (const [, key, quoted, bare] of block[1].matchAll(ATTR_RE)) {
@@ -127,7 +130,8 @@ export function validateEntry(entry, icons) {
 
 // Compares the catalog projects with the full repo listing. -> { add, remove, update }.
 export function planSync({ catalog, repos, renames = {}, owner = OWNER }) {
-  const appRepos = new Set((catalog.apps ?? []).map((a) => a.repo));
+  // The Hub repo itself is never a project.
+  const appRepos = new Set([HUB_REPO, ...(catalog.apps ?? []).map((a) => a.repo)]);
   const listed = new Map();
   for (const r of repos) {
     if (!r.private && !r.fork && !r.archived && r.hasBadge && !appRepos.has(r.name)) listed.set(r.name, r);
