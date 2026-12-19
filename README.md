@@ -47,10 +47,36 @@ Pebble comes from the `shared-style-lib` dependency. To take a release: `npm upd
 ```
 
 - **App**: `id` is its key in the token's `app_access` claim. `url` is its root (trailing slash): the tile opens it and the consent page only redirects to that domain. `repo` feeds the Code link and the release notices. `oauthClientId` is the public id of its OAuth client; a `REPLACE_…` placeholder makes the consent page refuse the app, by design.
-- **Project** (`kind`: `tool` or `game`): `url` is its GitHub Pages address, or `null` to show only the Code link.
+- **Project** (`kind`: `tool` or `game`): `url` is its GitHub Pages address, or `null` to show only the Code link. Projects are normally added by the sync (see below). A project whose repo has no Hub badge is removed by it, so a hand-added entry needs the badge too.
 - `icon` is a name from `src/icons.js` (unknown names get the generic icon). Text is shown in the page language, then English, then the id.
 
 **Adding an app**: create its production OAuth client on the platform, add the entry (name and description in en/fr/de), commit. Tile, access badge, consent decision and sign-out texts all come from the registry; `npm test` checks the entry's shape. The `apps` list can also be generated from the platform repository: `node scripts/apps.js hub-registry --hub <path to this repo>`.
+
+## Project sync
+
+`.github/workflows/projects-sync.yml` keeps the `projects` of `apps.json` in step with the public GitHub repos of `tdouillard`. It runs every day at 05:17 UTC and on demand (*Actions → projects sync → Run workflow*).
+
+A repo is listed when it is public, not a fork, not archived, not the repo of an app, and its README links to the Hub. The badge:
+
+```md
+[![Hub](https://img.shields.io/badge/listed%20on-Hub-5b6cff)](https://hub.tdouillard.fr/)
+```
+
+A listed entry is removed when its repo is deleted, archived, made private or forked, or when the badge is gone. A renamed repo keeps its entry, with `repo` and `url` set to the new name. Only `url` and `repo` of existing entries are updated, so hand edits to name, description, kind and icon stay.
+
+A run that would remove every project (no repo has the badge, or a README glitch) aborts instead of writing.
+
+For a new entry, an optional comment in the README sets the fields:
+
+```md
+<!-- hub: kind=game icon=swords name="Abyssal Pantheon" en="Auto-battler in the browser" fr="Auto-battler dans le navigateur" de="Auto-Battler im Browser" -->
+```
+
+The keys are `id`, `name`, `kind` (`tool` or `game`), `icon` (a name from `src/icons.js`), `en`, `fr` and `de`. Unknown keys are ignored. For the fields the comment leaves out, the sync asks GitHub Models (free, with the job's `models: read` permission) for a name, kind, icon and one-line descriptions in en, fr and de. If that call fails, it guesses the kind and icon from keywords and copies the English GitHub description into all three languages.
+
+The sync commits to `chore/projects-sync`, opens a PR and squash-merges it, using the `SHARED_DEPS_TOKEN` secret so the merge triggers the Pages deploy.
+
+To add the badge to the projects already listed, run once: `node scripts/sync-projects/add-badges.js [--apply]`. It needs `GH_TOKEN` (or `GITHUB_TOKEN`). Without `--apply` it only prints the change; with it, it opens and merges one PR per repo.
 
 ## The kit (`kit/`)
 

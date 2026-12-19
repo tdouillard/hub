@@ -1,0 +1,61 @@
+# Daily: keeps apps.json projects[] in sync with the GitHub repos that carry the Hub badge. Opens and merges a PR when it changes.
+name: projects sync
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: projects-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      models: read
+    steps:
+      # The PAT push triggers the Pages deploy; pushes with GITHUB_TOKEN would not.
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.SHARED_DEPS_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Sync projects
+        id: sync
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/sync-projects/sync.js
+
+      - name: Test
+        if: steps.sync.outputs.changed == 'true'
+        run: npm test
+
+      - name: Commit, open PR, merge
+        if: steps.sync.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.SHARED_DEPS_TOKEN }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898094+github-actions[bot]@users.noreply.github.com"
+          git switch -C chore/projects-sync
+          git add apps.json
+          git commit -m "chore(hub): sync projects with GitHub"
+          git push --force origin chore/projects-sync
+          # An existing open PR for the branch makes create fail; that is fine, merge still applies.
+          gh pr create --base "$DEFAULT_BRANCH" --head chore/projects-sync \
+            --title 'chore(hub): sync projects with GitHub' \
+            --body 'Automated sync of projects[] in apps.json with the GitHub repos that carry the Hub badge. Tests passed in the sync job.' \
+            || echo "::notice::gh pr create failed (a PR for this branch probably exists already)"
+          # Tests already ran in this job. The token is a PAT, so this push triggers the app's Pages deploy.
+          gh pr merge chore/projects-sync --squash --delete-branch
