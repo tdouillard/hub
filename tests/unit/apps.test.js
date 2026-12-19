@@ -56,7 +56,7 @@ test('every project has id, repo, kind, icon, a name, a description in en/fr/de 
 
 test('projects are the ones decided in HUB-PLAN 6.3, and svelte-test is not listed', () => {
   const withPages = catalog.projects.filter((p) => p.url).map((p) => p.repo).sort();
-  assert.deepEqual(withPages, ['abyssal-pantheon', 'anniversary-play', 'crossword-puzzle', 'investigation-game']);
+  assert.deepEqual(withPages, ['abyssal-pantheon', 'anniversary-play', 'crossword-puzzle', 'investigation-game', 'sports-quizz']);
   const withoutPages = catalog.projects.filter((p) => !p.url).map((p) => p.repo).sort();
   assert.deepEqual(withoutPages, ['bracket', 'escape-game-web', 'family-gift-list', 'project-dashboard', 'quizz-web-page', 'tetris-js']);
   assert.ok(!catalog.projects.some((p) => p.repo === 'svelte-test'));
