@@ -1,0 +1,29 @@
+name: ci
+
+# Unit tests with coverage on every push and pull request. On dev it also publishes the
+# tests and coverage badges to the `badges` branch (see .github/actions/test-badges).
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:ci
+      - uses: ./.github/actions/test-badges
+        if: always()
+        with:
+          junit: junit.xml
+          lcov: lcov.info

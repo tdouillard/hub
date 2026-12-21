@@ -27,11 +27,17 @@ test('hasHubBadge finds the Hub link as a markdown link or an href', () => {
   assert.equal(hasHubBadge('<a href="https://hub.tdouillard.fr/"><img alt="Hub"></a>'), true);
   assert.equal(hasHubBadge("<a href='https://hub.tdouillard.fr'>Hub</a>"), true);
   assert.equal(hasHubBadge('[Hub](HTTPS://HUB.TDOUILLARD.FR/)'), true);
+  assert.equal(hasHubBadge('[![Hub](https://img.shields.io/badge/x)](https://hub.tdouillard.fr/)'), true);
+  assert.equal(hasHubBadge('[Hub](https://tdouillard.github.io/hub/)'), true);
+  assert.equal(hasHubBadge('<a href="https://tdouillard.github.io/hub">Hub</a>'), true);
+  assert.equal(BADGE.includes('](https://tdouillard.github.io/hub/)'), true);
 });
 
 test('hasHubBadge is false without a Hub link, and for a missing README', () => {
   assert.equal(hasHubBadge('# Pixel Farm\n\nSee https://tdouillard.github.io/pixel-farm/'), false);
   assert.equal(hasHubBadge('[Hub](https://hub.tdouillard.fr.example.com/)'), false);
+  assert.equal(hasHubBadge('[Hub](https://tdouillard.github.io/hub-tools/)'), false);
+  assert.equal(hasHubBadge('[Pages](https://tdouillard.github.io/pixel-farm/)'), false);
   assert.equal(hasHubBadge(null), false);
   assert.equal(hasHubBadge(undefined), false);
 });

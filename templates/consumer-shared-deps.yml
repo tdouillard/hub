@@ -22,7 +22,7 @@ on:
   schedule:
     - cron: '0 6 * * 1'
   push:
-    branches: [main]
+    branches: [dev]
   pull_request:
 
 permissions:
@@ -34,7 +34,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: tdouillard/hub/.github/workflows/shared-deps-update.yml@main
+    uses: tdouillard/hub/.github/workflows/shared-deps-update.yml@dev
     with:
       node-version: '22'
     secrets:
@@ -42,6 +42,6 @@ jobs:
 
   check:
     if: github.event_name == 'push' || github.event_name == 'pull_request'
-    uses: tdouillard/hub/.github/workflows/shared-deps-check.yml@main
+    uses: tdouillard/hub/.github/workflows/shared-deps-check.yml@dev
     with:
       node-version: '22'

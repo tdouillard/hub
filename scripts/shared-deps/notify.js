@@ -1,10 +1,10 @@
 /* Tells the consumer repos that a shared package has a new release, via repository_dispatch (event shared-deps-release).
    Env: GH_TOKEN (required), PACKAGE and TAG (required), OWNER (default tdouillard), EXTRA_REPOS (comma list, default hub),
-   SOURCE_REPO (the releasing repo, never notified), APPS_JSON (local apps.json instead of the one on hub's main branch). */
+   SOURCE_REPO (the releasing repo, never notified), APPS_JSON (local apps.json instead of the one on hub's dev branch). */
 import { readFileSync } from 'node:fs';
 import { consumerRepos } from './lib.js';
 
-const APPS_URL = 'https://raw.githubusercontent.com/tdouillard/hub/main/apps.json';
+const APPS_URL = 'https://raw.githubusercontent.com/tdouillard/hub/dev/apps.json';
 const { GH_TOKEN, PACKAGE, TAG, SOURCE_REPO, APPS_JSON } = process.env;
 const OWNER = process.env.OWNER || 'tdouillard';
 
