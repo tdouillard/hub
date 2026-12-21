@@ -39,6 +39,16 @@
       "url": "https://food.tdouillard.fr/",
       "repo": "food-tracking",
       "oauthClientId": "f0912f0f-2278-49bd-aaf7-b19a6e62c6f8"
+    },
+    {
+      "id": "stats",
+      "kind": "app",
+      "name": { "en": "Stats", "fr": "Statistiques", "de": "Statistiken" },
+      "description": { "en": "Privacy-friendly visit stats for the apps", "fr": "Statistiques de visite respectueuses de la vie privée", "de": "Datenschutzfreundliche Besuchsstatistiken" },
+      "icon": "grid",
+      "url": "https://stats.tdouillard.fr/",
+      "repo": "custom-web-analytics",
+      "oauthClientId": "3e70ac04-ae70-4b8f-a305-fd9546a3662c"
     }
   ],
   "projects": [
@@ -50,7 +60,6 @@
     { "id": "anniv", "name": "Anniversary", "description": { "en": "Anniversary game", "fr": "Jeu d’anniversaire", "de": "Jubiläumsspiel" }, "repo": "anniversary-play", "url": "https://tdouillard.github.io/anniversary-play/", "kind": "game", "icon": "heart" },
     { "id": "abyssal", "name": "Abyssal Pantheon", "description": { "en": "Auto-battler in the browser", "fr": "Auto-battler dans le navigateur", "de": "Auto-Battler im Browser" }, "repo": "abyssal-pantheon", "url": "https://tdouillard.github.io/abyssal-pantheon/", "kind": "game", "icon": "swords" },
     { "id": "investigation", "name": "Red Snow on Kerdaniel", "description": { "en": "Detective game in an isometric manor", "fr": "Jeu d’enquête dans un manoir en isométrique", "de": "Detektivspiel in einem isometrischen Herrenhaus" }, "repo": "investigation-game", "url": "https://tdouillard.github.io/investigation-game/", "kind": "game", "icon": "search" },
-    { "id": "daily", "name": "Daily Games", "description": { "en": "Daily sports and esports quiz mini-games", "fr": "Mini-jeux quiz quotidiens sur le sport et l’esport", "de": "Tägliche Quiz-Minispiele zu Sport und E-Sport" }, "repo": "sports-quizz", "url": "https://tdouillard.github.io/sports-quizz/", "kind": "game", "icon": "trophy" },
-    { "id": "custom", "name": "Custom Web Analytics", "description": { "en": "Privacy-friendly visit stats for the apps", "fr": "Statistiques de visite respectueuses de la vie privée", "de": "Datenschutzfreundliche Besuchsstatistiken" }, "repo": "custom-web-analytics", "url": "https://tdouillard.github.io/custom-web-analytics/", "kind": "tool", "icon": "grid" }
+    { "id": "daily", "name": "Daily Games", "description": { "en": "Daily sports and esports quiz mini-games", "fr": "Mini-jeux quiz quotidiens sur le sport et l’esport", "de": "Tägliche Quiz-Minispiele zu Sport und E-Sport" }, "repo": "sports-quizz", "url": "https://tdouillard.github.io/sports-quizz/", "kind": "game", "icon": "trophy" }
   ]
 }
