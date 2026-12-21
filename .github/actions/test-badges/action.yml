@@ -7,10 +7,10 @@ description: >
 
 inputs:
   junit:
-    description: Path of the JUnit XML report (missing file -> "tests: none").
+    description: 'Path of the JUnit XML report (missing file -> "tests: none").'
     default: junit.xml
   lcov:
-    description: Path of the lcov file (missing file -> "coverage: unknown").
+    description: 'Path of the lcov file (missing file -> "coverage: unknown").'
     default: coverage/lcov.info
   branch:
     description: Branch the badge files are published to.
