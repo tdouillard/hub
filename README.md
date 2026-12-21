@@ -166,9 +166,9 @@ Every read and change is a `POST /rest/v1/rpc/access_*` with the administrator's
 1. Pages: deploy from `dev`, folder `/`. `CNAME` is `hub.tdouillard.fr` (OVH DNS: `hub CNAME tdouillard.github.io.`). Enable *Enforce HTTPS* once the certificate is issued.
 2. Commit `vendor/` (Pebble and fonts). Do not commit `docs/` (design mockup, loads Google Fonts).
 
-- A Content-Security-Policy `<meta>` on every page: scripts, styles and fonts from this site only, requests only to the Supabase project and this site's `apps.json`; no inline scripts or styles.
+- A Content-Security-Policy `<meta>` on every page: scripts from this site and the Stats tracker (`https://stats.tdouillard.fr`), styles and fonts from this site only, requests only to the Supabase project and this site's `apps.json`; no inline scripts or styles.
 - `src/framebust.js` hides the page when framed (Pages cannot send `frame-ancestors`).
-- No third-party scripts, fonts or analytics; keep the consent page free of third-party code.
+- Page views on the home, account and admin pages are counted anonymously by Stats (`https://stats.tdouillard.fr`): no cookies, no IP stored. Otherwise no third-party scripts or fonts; keep the consent and sign-out pages free of third-party code.
 
 ## Layout
 
