@@ -155,7 +155,7 @@ For platform administrators (`app_access.platform = "admin"`); everyone else see
 
 - **Apps**: each app's default access (allow or deny) and default role.
 - **Groups**: create, rename, delete; members; per-app rules (allow or deny, with a role).
-- **Users**: add a user (see below), the access each user has now, and their own rules per app, each with an optional end date.
+- **Users**: a table of users by apps. Each cell shows *Access* (with *Member* or *Admin*) or *Denied*, and under it where the access comes from: *Personal rule* (with its end date, if any), *Group:* and its name, or *By default*. Click a cell to set or remove the user's personal rule for that app, with an optional end date. Add a user (see below). A search by name or email, and a filter by access (only admins, or only denied, in one app or any), narrow the table.
 - **Domains**: a hostname served by an app or the auth API. Adding one shows the TXT record to create (`_platform-verify.<hostname>`); *Mark as verified* confirms it (the database does not look up DNS), then run the auth-config sync in the platform repository.
 
 ### Adding a user

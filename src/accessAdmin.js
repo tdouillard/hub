@@ -7,6 +7,8 @@ export const blankRule = () => ({ app: '', effect: 'allow', role: 'member', expi
 /* The add-user form. apps: { appId: choice }, where choice is '' (the app's default), 'member', 'admin' or 'deny'. */
 export const blankUser = () => ({ email: '', groups: [], apps: {} });
 export const blankDomain = () => ({ host: '', app: '', kind: 'app' });
+/* The user filter: query text, access ('' | 'admin' | 'denied') and app ('' for any app). */
+export const blankFilter = () => ({ query: '', access: '', app: '' });
 
 /* The RPC calls of the page. Each one is a POST to /rest/v1/rpc/<name> in the public schema, with the bearer token of
    the signed-in user (HubAuth.rest adds apikey, Content-Profile and the one retry after a refresh). */
@@ -129,10 +131,30 @@ export function ruleText(rule, nameOf, t) {
   return `${nameOf(rule.app_id)}: ${effectLabel(rule.effect, t)}${role}${until}`;
 }
 
-/* A user's current access (the role per app, as the next token will say): "Alpha: Member · Beta: Administrator". */
-export function accessText(access, appIds, nameOf, t) {
-  const parts = appIds.filter((id) => access?.[id]).map((id) => `${nameOf(id)}: ${roleLabel(access[id], t)}`);
-  return parts.length ? parts.join(' · ') : t('noAccess');
+/* Where a user's access to an app comes from. role is what the database resolved (null = denied); the rules only tell the
+   source: an own rule that has not expired, else a rule of one of the user's groups, else the app default. */
+export function cellOf(user, appId, groups, now = Date.now()) {
+  const role = user.access?.[appId] ?? null;
+  const own = user.rules.find((r) => r.app_id === appId && (!r.expires_at || new Date(r.expires_at).getTime() > now));
+  if (own) return { role, source: 'user', groups: [], expiresAt: own.expires_at || null };
+  const mine = groups.filter((g) => g.members.some((m) => m.user_id === user.id) && g.rules.some((r) => r.app_id === appId));
+  if (mine.length) return { role, source: 'group', groups: mine.map((g) => g.name), expiresAt: null };
+  return { role, source: 'default', groups: [], expiresAt: null };
+}
+
+/* The source of a cell, as text: "Personal rule · until 2030-01-31", "Group: Staff" or "By default". */
+export function sourceText(cell, t) {
+  if (cell.source === 'user') return cell.expiresAt ? `${t('fromUser')} · ${t('until', { date: localDate(cell.expiresAt) })}` : t('fromUser');
+  if (cell.source === 'group') return t('fromGroup', { names: cell.groups.join(', ') });
+  return t('colDefaultAccess');
+}
+
+/* The choice the edit dialog starts with: '' without an own rule, 'deny', or the role. An expired rule is still shown,
+   so that it can be seen and removed. */
+export function ownChoice(user, appId) {
+  const rule = user.rules.find((r) => r.app_id === appId);
+  if (!rule) return { choice: '', expires: '' };
+  return { choice: rule.effect === 'deny' ? 'deny' : rule.role, expires: localDate(rule.expires_at) };
 }
 
 /* The rules to write for the choices of the add-user form. An app left on its default gets no rule. */
@@ -143,6 +165,22 @@ export function rulesOf(choices) {
 
 /* What a user without a rule gets from an app: "Member", "Administrator" or "No access". */
 export const defaultText = (app, t) => (app.default_access === 'allow' ? roleLabel(app.default_role, t) : t('noAccess'));
+
+/* Lower case, without accents, so that "Jose" finds "José". */
+const fold = (text) => String(text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/* The users that match the filter, in their order. The access filter looks at the app, or at the apps of the list
+   when no app is chosen. A user with no access key at all counts as denied. */
+export function filterUsers(users, appIds, { query, access, app }) {
+  const needle = fold(String(query ?? '').trim());
+  return users.filter((user) => {
+    if (needle && !fold(user.name).includes(needle) && !fold(user.email).includes(needle)) return false;
+    if (!access) return true;
+    const ids = app ? [app] : appIds;
+    const matches = access === 'admin' ? (id) => user.access?.[id] === 'admin' : (id) => !user.access?.[id];
+    return ids.some(matches);
+  });
+}
 
 /* The users who are not yet in the group (the "add member" list). */
 export const nonMembers = (users, group) => users.filter((u) => !group.members.some((m) => m.user_id === u.id));

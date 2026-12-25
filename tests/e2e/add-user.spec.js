@@ -5,7 +5,26 @@ const ADMIN = { alpha: 'member', beta: 'member', platform: 'admin' };
 const NEW = 'new@example.com';
 const ROW = `[data-user="${NEW}"]`;
 const appChoice = (page, id) => page.locator(`#new-user-apps select[data-id="${id}"]`);
+const cell = (page, app) => page.locator(`${ROW} [data-cell="${app}"]`);
 const noHorizontalScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+/* The button that opens the add-user form. */
+const toggle = (page) => page.locator('#new-user-toggle');
+
+test('the add-user form is closed at load; the button opens it and focuses the email; Cancel keeps what was typed', async ({ page }) => {
+  await fakeHub(page, { session: true, access: ADMIN });
+  await page.goto('/admin/');
+  await expect(page.locator('#new-user-form')).toBeHidden();
+  await toggle(page).click();
+  await expect(page.locator('#new-user-form')).toBeVisible();
+  await expect(page.locator('#new-user-email')).toBeFocused();
+  await expect(toggle(page)).toHaveText('Cancel');
+  await page.fill('#new-user-email', 'typed@example.com');
+  await toggle(page).click();
+  await expect(page.locator('#new-user-form')).toBeHidden();
+  await expect(toggle(page)).toHaveText('+ Add user');
+  await toggle(page).click();
+  await expect(page.locator('#new-user-email')).toHaveValue('typed@example.com');
+});
 
 test('an administrator adds a user with a group and permissions, and gets the link to send', async ({ page }) => {
   const problems = [];
@@ -13,6 +32,7 @@ test('an administrator adds a user with a group and permissions, and gets the li
   page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
   const db = await fakeHub(page, { session: true, access: ADMIN });
   await page.goto('/admin/');
+  await toggle(page).click();
   await expect(appChoice(page, 'beta').locator('option').first()).toHaveText('Default (Member)');
   await page.fill('#new-user-email', NEW);
   await page.getByRole('checkbox', { name: 'family' }).check();
@@ -22,8 +42,15 @@ test('an administrator adds a user with a group and permissions, and gets the li
 
   await expect(page.locator('#invite')).toContainText(NEW);
   await expect(page.locator('#invite-link')).toHaveValue(/\/welcome\/#token=invite-1&email=new%40example\.com$/);
-  await expect(page.locator(`${ROW} .resolved`)).toHaveText('Alpha: Member · Delta: Administrator');
+  // The form closes, and the focus goes to the copy button.
+  await expect(page.locator('#new-user-form')).toBeHidden();
+  await expect(page.locator('#invite-copy')).toBeFocused();
+  // Alpha comes from the family group, Delta from the personal rule, Beta from the personal deny.
+  await expect(cell(page, 'alpha')).toContainText('Group: family');
+  await expect(cell(page, 'delta')).toContainText('Admin');
+  await expect(cell(page, 'beta')).toContainText('Denied');
   // The form is ready for the next user.
+  await toggle(page).click();
   await expect(page.locator('#new-user-email')).toHaveValue('');
   await expect(appChoice(page, 'delta')).toHaveValue('');
   await expect(page.getByRole('checkbox', { name: 'family' })).not.toBeChecked();
@@ -35,6 +62,7 @@ test('Copy link puts the link in the clipboard', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await fakeHub(page, { session: true, access: ADMIN });
   await page.goto('/admin/');
+  await toggle(page).click();
   await page.fill('#new-user-email', NEW);
   await page.click('#new-user-submit');
   await page.click('#invite-copy');
@@ -45,6 +73,7 @@ test('Copy link puts the link in the clipboard', async ({ page, context }) => {
 test('an invalid email is refused on the page; an existing account is refused by the server and changes nothing', async ({ page }) => {
   const db = await fakeHub(page, { session: true, access: ADMIN });
   await page.goto('/admin/');
+  await toggle(page).click();
   await page.fill('#new-user-email', 'nope');
   await page.click('#new-user-submit');
   await expect(page.locator('#new-user-email-err')).toBeVisible();
@@ -52,19 +81,25 @@ test('an invalid email is refused on the page; an existing account is refused by
   await page.fill('#new-user-email', 'ana@example.com');
   await appChoice(page, 'alpha').selectOption('admin');
   await page.click('#new-user-submit');
-  await expect(page.locator('#access-error')).toContainText('This email already has an account.');
+  await expect(page.locator('#users-error')).toContainText('This email already has an account.');
+  await expect(page.locator('#access-error')).toBeHidden();
   await expect(page.locator('#invite')).toBeHidden();
+  // The form stays open with its values.
+  await expect(page.locator('#new-user-form')).toBeVisible();
   expect(db.accessCalls.some((c) => c.name === 'access_set_user_rule')).toBe(false);
 });
 
 test('when a permission fails, the link is still shown, the error too, and the form keeps its values', async ({ page }) => {
   await fakeHub(page, { session: true, access: ADMIN, rpcErrors: { access_set_user_rule: { status: 400, code: '22023', message: 'unknown_app: alpha' } } });
   await page.goto('/admin/');
+  await toggle(page).click();
   await page.fill('#new-user-email', NEW);
   await appChoice(page, 'alpha').selectOption('member');
   await page.click('#new-user-submit');
-  await expect(page.locator('#access-error')).toContainText('That app is not in the platform.');
+  await expect(page.locator('#users-error')).toContainText('That app is not in the platform.');
+  await expect(page.locator('#access-error')).toBeHidden();
   await expect(page.locator('#invite')).toBeVisible();
+  await expect(page.locator('#new-user-form')).toBeVisible();
   await expect(page.locator('#new-user-email')).toHaveValue(NEW);
   await expect(appChoice(page, 'alpha')).toHaveValue('member');
   await expect(page.locator('#new-user-submit')).toBeEnabled();
@@ -116,10 +151,13 @@ test('a link without a token, or with a used one, says to ask for a new one', as
   await expect(page.locator('#w-invalid')).toContainText('expired or was already used');
 });
 
-test('375 px wide: the add-user form, the link and the invitation page do not scroll sideways', async ({ page }) => {
+test('375 px wide: the add-user form (open), the link and the invitation page do not scroll sideways', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
   await fakeHub(page, { session: true, access: ADMIN });
   await page.goto('/admin/');
+  await toggle(page).click();
+  await expect(page.locator('#new-user-email')).toBeVisible();
+  expect(await noHorizontalScroll(page)).toBe(true);
   await page.fill('#new-user-email', NEW);
   await page.click('#new-user-submit');
   await expect(page.locator('#invite')).toBeVisible();
@@ -127,4 +165,18 @@ test('375 px wide: the add-user form, the link and the invitation page do not sc
   await page.goto('/welcome/#token=invite-1');
   await expect(page.locator('#w-form')).toBeVisible();
   expect(await noHorizontalScroll(page)).toBe(true);
+});
+
+test('a successful add resets the filter, so the new row is shown', async ({ page }) => {
+  await fakeHub(page, { session: true, access: ADMIN });
+  await page.goto('/admin/');
+  await page.fill('#users-query', 'zzz');
+  await expect(page.locator('#users-empty')).toBeVisible();
+  await toggle(page).click();
+  await page.fill('#new-user-email', NEW);
+  await page.click('#new-user-submit');
+  await expect(page.locator('#invite-copy')).toBeFocused();
+  await expect(page.locator('#users-query')).toHaveValue('');
+  await expect(page.locator('#users-access')).toHaveValue('');
+  await expect(page.locator(ROW)).toBeVisible();
 });

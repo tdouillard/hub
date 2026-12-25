@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  AccessRepository, errorKey, errorText, appName, ruleText, accessText, nonMembers, expiryIso, localDate, blankRule, rulesOf, defaultText,
+  AccessRepository, errorKey, errorText, appName, ruleText, cellOf, sourceText, ownChoice, filterUsers, blankFilter, nonMembers, expiryIso, localDate, blankRule, rulesOf, defaultText,
 } from '../../src/accessAdmin.js';
 import { STRINGS, createT } from '../../src/i18n.js';
 import { ALPHA, BETA } from '../fixtures/registry.js';
@@ -140,12 +140,111 @@ test('localDate shows the day in the local time zone, so an end of day picked by
   assert.equal(localDate(null), '');
 });
 
-test('accessText lists the apps the user may use, in the order of the apps, or "No access"', () => {
-  const name = (id) => ({ alpha: 'Alpha', beta: 'Beta', gamma: 'Gamma' })[id];
-  const ids = ['alpha', 'beta', 'gamma'];
-  assert.equal(accessText({ gamma: 'admin', alpha: 'member' }, ids, name, t), 'Alpha: Member · Gamma: Administrator');
-  assert.equal(accessText({}, ids, name, t), 'No access');
-  assert.equal(accessText(undefined, ids, name, t), 'No access');
+const NOW = Date.parse('2030-06-01T12:00:00Z');
+const past = '2030-01-01T00:00:00.000Z';
+const future = '2030-12-31T00:00:00.000Z';
+const staff = { id: 'g1', name: 'Staff', members: [{ user_id: 'u1' }], rules: [{ app_id: 'alpha', effect: 'allow', role: 'admin' }] };
+const guests = { id: 'g2', name: 'Guests', members: [{ user_id: 'u1' }], rules: [{ app_id: 'alpha', effect: 'deny', role: 'member' }] };
+const outsiders = { id: 'g3', name: 'Outsiders', members: [{ user_id: 'u9' }], rules: [{ app_id: 'alpha', effect: 'allow', role: 'admin' }] };
+
+test('cellOf: an own rule that has not expired gives source user, with its end date', () => {
+  const user = { id: 'u1', access: { alpha: 'member' }, rules: [{ app_id: 'alpha', effect: 'allow', role: 'member', expires_at: future }] };
+  assert.deepEqual(cellOf(user, 'alpha', [staff], NOW), { role: 'member', source: 'user', groups: [], expiresAt: future });
+  const forever = { ...user, rules: [{ app_id: 'alpha', effect: 'allow', role: 'member', expires_at: null }] };
+  assert.deepEqual(cellOf(forever, 'alpha', [], NOW), { role: 'member', source: 'user', groups: [], expiresAt: null });
+});
+
+test('cellOf: an expired own rule falls to the group rule, then to the default', () => {
+  const user = { id: 'u1', access: { alpha: 'admin' }, rules: [{ app_id: 'alpha', effect: 'deny', role: 'member', expires_at: past }] };
+  assert.deepEqual(cellOf(user, 'alpha', [staff], NOW), { role: 'admin', source: 'group', groups: ['Staff'], expiresAt: null });
+  assert.deepEqual(cellOf(user, 'alpha', [], NOW), { role: 'admin', source: 'default', groups: [], expiresAt: null });
+});
+
+test('cellOf: an own rule expires when its time is not later than now', () => {
+  const rule = (expires_at) => ({ id: 'u1', access: {}, rules: [{ app_id: 'alpha', effect: 'deny', role: 'member', expires_at }] });
+  assert.equal(cellOf(rule(new Date(NOW + 1).toISOString()), 'alpha', [], NOW).source, 'user');
+  assert.equal(cellOf(rule(new Date(NOW).toISOString()), 'alpha', [], NOW).source, 'default');
+  assert.equal(cellOf(rule(new Date(NOW - 1).toISOString()), 'alpha', [], NOW).source, 'default');
+});
+
+test('cellOf: a group rule counts only for a group the user is in; several groups are all listed', () => {
+  const user = { id: 'u1', access: { alpha: 'admin' }, rules: [] };
+  assert.deepEqual(cellOf(user, 'alpha', [outsiders], NOW), { role: 'admin', source: 'default', groups: [], expiresAt: null });
+  assert.deepEqual(cellOf(user, 'alpha', [outsiders, staff, guests], NOW),
+    { role: 'admin', source: 'group', groups: ['Staff', 'Guests'], expiresAt: null });
+});
+
+test('cellOf: the role is the one the database resolved, and null when access is missing', () => {
+  assert.equal(cellOf({ id: 'u1', rules: [] }, 'alpha', [], NOW).role, null);
+  assert.equal(cellOf({ id: 'u1', access: { beta: 'admin' }, rules: [] }, 'alpha', [], NOW).role, null);
+  assert.equal(cellOf({ id: 'u1', access: { alpha: 'admin' }, rules: [] }, 'alpha', [], NOW).role, 'admin');
+});
+
+test('sourceText: the personal rule, with its end date when it has one', () => {
+  assert.equal(sourceText({ source: 'user', groups: [], expiresAt: null }, t), 'Personal rule');
+  assert.equal(sourceText({ source: 'user', groups: [], expiresAt: expiryIso('2030-01-31') }, t), 'Personal rule · until 2030-01-31');
+});
+
+test('sourceText: the group names, and the default', () => {
+  assert.equal(sourceText({ source: 'group', groups: ['Staff', 'Guests'], expiresAt: null }, t), 'Group: Staff, Guests');
+  assert.equal(sourceText({ source: 'default', groups: [], expiresAt: null }, t), 'By default');
+});
+
+const people = [
+  { id: 'u1', name: 'José Ångström', email: 'jose@example.test', access: { alpha: 'admin' } },
+  { id: 'u2', name: null, email: 'Anna@example.test', access: { alpha: 'member', beta: 'admin' } },
+  { id: 'u3', name: 'Chloé', email: 'chloe@example.test', access: {} },
+  { id: 'u4', name: 'Zoé', email: 'zoe@example.test' },
+];
+const ids = ['alpha', 'beta'];
+const ofFilter = (filter) => filterUsers(people, ids, { ...blankFilter(), ...filter }).map((u) => u.id);
+
+test('blankFilter starts with no query, no access filter and any app', () => {
+  assert.deepEqual(blankFilter(), { query: '', access: '', app: '' });
+  assert.deepEqual(ofFilter({}), ['u1', 'u2', 'u3', 'u4']);
+});
+
+test('filterUsers query: trimmed, case and accent insensitive, on the name or the email; null name is fine', () => {
+  assert.deepEqual(ofFilter({ query: '  jOSE ' }), ['u1']);
+  assert.deepEqual(ofFilter({ query: 'angstrom' }), ['u1']);
+  assert.deepEqual(ofFilter({ query: 'CHLOE' }), ['u3']);
+  assert.deepEqual(ofFilter({ query: 'zoé' }), ['u4']);
+  assert.deepEqual(ofFilter({ query: 'anna@' }), ['u2'], 'a null name still matches by email');
+  assert.deepEqual(ofFilter({ query: '   ' }), ['u1', 'u2', 'u3', 'u4'], 'blank matches all');
+  assert.deepEqual(ofFilter({ query: 'nobody' }), []);
+});
+
+test('filterUsers admin and denied in one app', () => {
+  assert.deepEqual(ofFilter({ access: 'admin', app: 'alpha' }), ['u1']);
+  assert.deepEqual(ofFilter({ access: 'denied', app: 'alpha' }), ['u3', 'u4']);
+  assert.deepEqual(ofFilter({ access: 'admin', app: 'beta' }), ['u2']);
+});
+
+test('filterUsers admin and denied in any app: one of the apps is enough', () => {
+  assert.deepEqual(ofFilter({ access: 'admin', app: '' }), ['u1', 'u2']);
+  assert.deepEqual(ofFilter({ access: 'denied', app: '' }), ['u1', 'u3', 'u4'], 'u2 has both apps');
+});
+
+test('filterUsers: access keys of apps not in the list are ignored; undefined access counts as denied', () => {
+  const extra = [{ id: 'x', name: 'X', email: 'x@example.test', access: { gamma: 'admin' } }];
+  assert.deepEqual(filterUsers(extra, ids, { ...blankFilter(), access: 'admin', app: '' }), []);
+  assert.deepEqual(filterUsers(extra, ids, { ...blankFilter(), access: 'denied', app: '' }).map((u) => u.id), ['x']);
+  assert.deepEqual(filterUsers(extra, ['gamma'], { ...blankFilter(), access: 'admin', app: '' }).map((u) => u.id), ['x']);
+});
+
+test('filterUsers: an access filter of "" ignores the app; the filters combine', () => {
+  assert.deepEqual(ofFilter({ access: '', app: 'alpha' }), ['u1', 'u2', 'u3', 'u4']);
+  assert.deepEqual(ofFilter({ query: 'zoe', access: 'denied', app: 'alpha' }), ['u4']);
+  assert.deepEqual(ofFilter({ query: 'example', access: 'admin', app: '' }), ['u1', 'u2']);
+});
+
+test('ownChoice: the own rule as the dialog starts: no rule, deny, role, end date', () => {
+  assert.deepEqual(ownChoice({ rules: [] }, 'alpha'), { choice: '', expires: '' });
+  assert.deepEqual(ownChoice({ rules: [{ app_id: 'beta', effect: 'allow', role: 'admin', expires_at: null }] }, 'alpha'), { choice: '', expires: '' });
+  assert.deepEqual(ownChoice({ rules: [{ app_id: 'alpha', effect: 'deny', role: 'member', expires_at: null }] }, 'alpha'), { choice: 'deny', expires: '' });
+  assert.deepEqual(ownChoice({ rules: [{ app_id: 'alpha', effect: 'allow', role: 'admin', expires_at: expiryIso('2030-01-31') }] }, 'alpha'),
+    { choice: 'admin', expires: '2030-01-31' });
+  assert.equal(ownChoice({ rules: [{ app_id: 'alpha', effect: 'allow', role: 'member', expires_at: past }] }, 'alpha').choice, 'member', 'an expired rule is still returned');
 });
 
 test('nonMembers: the users who are not in the group', () => {

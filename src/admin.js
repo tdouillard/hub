@@ -1,6 +1,7 @@
 /* Manage access (admin/): the platform's access administration, for platform administrators only. Entry of admin/index.html.
    Gate: no session -> the sign-in card; signed in without app_access.platform = 'admin' -> No access; otherwise the lists
-   (apps, groups, users, domains). Each change is one RPC call, then the lists are read again. The database enforces the
+   (apps, groups, users, domains). Each change is one RPC call, then the lists are read again. A failure is shown in the page's
+   error notice, or in the users notice when it comes from a user's access or from adding a user. The database enforces the
    rights (admin.sql); this page only decides what to show. */
 import { HubAuth } from './auth.js';
 import { appAccessOf, isPlatformAdmin } from './appAccess.js';
@@ -13,8 +14,8 @@ import { resolveSession } from './session.js';
 import { mountSignIn } from './signinView.js';
 import { fetchRegistry } from './registry.js';
 import {
-  AccessRepository, appName, errorText, ruleText, accessText, nonMembers, personLabel,
-  blankRule, blankDomain, blankUser, rulesOf, defaultText, expiryIso,
+  AccessRepository, appName, errorText, ruleText, nonMembers, personLabel,
+  blankRule, blankDomain, blankUser, blankFilter, filterUsers, rulesOf, defaultText, expiryIso, cellOf, sourceText, ownChoice,
 } from './accessAdmin.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -32,12 +33,15 @@ const state = {
   registry: [],            // apps.json: names in the page's language (the names the RPCs give are the fallback)
   data: null,              // { apps, groups, users, domains } as the RPCs return them
   loadFailed: false,       // the last read failed: the page offers Retry
-  error: '',               // message of the last failed change
+  error: '',               // message of the last failed change, shown at the top of the page
+  userError: '',           // message of the last failed access change or user addition, shown next to the users table
   lastTxt: null,           // the TXT record of the last domain added
   invite: null,            // { email, link } of the last user added: the link is shown once, it is not stored
   inviting: false,
+  adding: false,           // the add-user form is open
+  editing: null,           // { userId, appId } while the access dialog is open. Its choice is not kept here: it is set on open.
   // What the forms hold: kept here so a re-render does not lose what was typed.
-  forms: { newGroup: '', renames: {}, groupRules: {}, userRules: {}, domain: blankDomain(), newUser: blankUser() },
+  forms: { newGroup: '', renames: {}, groupRules: {}, domain: blankDomain(), newUser: blankUser(), userFilter: blankFilter() },
 };
 let translate = createT(state.lang);
 const t = (key, vars) => translate(key, vars);
@@ -106,25 +110,29 @@ async function refresh() {
   paint();
 }
 
-/* Forms for the rows that exist now: the rename box shows the current name, the rule forms start blank. */
+/* Forms for the rows that exist now: the rename box shows the current name, the group rule forms start blank. */
 function seedForms() {
   for (const g of state.data.groups) {
     state.forms.renames[g.id] ??= g.name;
     state.forms.groupRules[g.id] ??= blankRule();
   }
-  for (const u of state.data.users) state.forms.userRules[u.id] ??= blankRule();
 }
 
-/* Runs one change, then reads the lists again. A failure is shown in the page, not thrown. */
-async function run(action) {
+/* Runs one change, then reads the lists again. A failure is shown in the notice named by `where` ('error' or 'userError'),
+   not thrown. Returns true when the change worked. A new change clears both notices. */
+async function run(action, where = 'error') {
   state.error = '';
+  state.userError = '';
+  let ok = true;
   try {
     await action();
   } catch (e) {
+    ok = false;
     if (!client.session) return resolve();
-    state.error = errorText(e, t);
+    state[where] = errorText(e, t);
   }
   await refresh();
+  return ok;
 }
 
 /* ---------- rendering ---------- */
@@ -188,10 +196,16 @@ function renderGroups() {
   }).join('');
 }
 
-/* The add-user form: groups to join, one choice per app, then the invitation link of the last user added. */
+/* The add-user form, opened by the button of the users heading: groups to join, one choice per app. The invitation link of
+   the last user added stays visible whether the form is open or not. */
 function renderUserForm() {
   const f = state.forms.newUser;
   const groups = state.data?.groups ?? [];
+  const toggle = $('#new-user-toggle');
+  toggle.textContent = t(state.adding ? 'cancel' : 'addUser');
+  toggle.classList.toggle('btn--primary', !state.adding);
+  toggle.setAttribute('aria-expanded', String(state.adding));
+  $('#new-user-form').hidden = !state.adding;
   $('#new-user-email').value = f.email;
   $('#new-user-groups').hidden = !groups.length;
   $('#new-user-groups-list').innerHTML = groups.map((g) => `
@@ -212,29 +226,58 @@ function renderUserForm() {
   $('#invite-link').value = state.invite?.link ?? '';
 }
 
+/* One cell of the access matrix: the tags of the user's access to the app, and where it comes from. The button opens the dialog. */
+function accessCell(u, app, groups) {
+  const cell = cellOf(u, app.id, groups);
+  const tags = cell.role
+    ? [['tag tag--ok', t('st_access')], cell.role === 'admin' ? ['tag tag--admin', t('st_admin')] : ['tag', t('member')]]
+    : [['tag tag--bad', t('tagDenied')]];
+  const name = appNameOf(app.id);
+  const source = sourceText(cell, t);
+  const label = `${personLabel(u)}, ${name}: ${tags.map(([, text]) => text).join(', ')} (${source})`;
+  return `
+    <td data-cell="${esc(app.id)}" data-label="${esc(name)}">
+      <button class="access-cell" type="button" data-action="edit-access" data-id="${esc(u.id)}" data-app="${esc(app.id)}" aria-label="${esc(label)}">
+        <span class="access-tags">${tags.map(([cls, text]) => `<span class="${cls}">${esc(text)}</span>`).join(' ')}</span>
+        <small class="muted access-source">${esc(source)}</small>
+      </button>
+    </td>`;
+}
+
+/* The filter row. Its values come from state, so a reload or a language change keeps them. The app list follows the apps,
+   and is only usable while the access filter is set (the app alone does not filter). */
+function renderFilter() {
+  const f = state.forms.userFilter;
+  const apps = state.data?.apps ?? [];
+  if (f.app && !apps.some((a) => a.id === f.app)) f.app = '';
+  const query = $('#users-query');
+  if (query.value !== f.query) query.value = f.query; // not while typing: the same text is never written back
+  $('#users-access').value = f.access;
+  $('#users-app').innerHTML = opt('', t('anyApp'), f.app) + apps.map((a) => opt(a.id, appNameOf(a.id), f.app)).join('');
+  $('#users-app').disabled = !f.access;
+}
+
+/* The users table is a matrix: one row per user, one cell per app. The filter decides which rows are drawn. The count
+   shows while a filter is set; the empty text when no user matches. */
 function renderUsers() {
-  const appIds = (state.data?.apps ?? []).map((a) => a.id);
-  $('#users-body').innerHTML = (state.data?.users ?? []).map((u) => {
-    const id = esc(u.id);
-    const rule = state.forms.userRules[u.id] ?? blankRule();
-    const rules = u.rules.map((r) => chip('rule-chip', ruleText(r, appNameOf, t),
-      `data-action="remove-user-rule" data-id="${id}" data-app="${esc(r.app_id)}"`, t('removeNamed', { name: appNameOf(r.app_id) }))).join('');
-    return `
-      <tr data-user="${esc(u.email)}">
-        <td data-label="${esc(t('colUser'))}"><b>${esc(personLabel(u))}</b><small class="muted block">${esc(u.email)}</small></td>
-        <td class="resolved" data-label="${esc(t('resolved'))}">${esc(accessText(u.access, appIds, appNameOf, t))}</td>
-        <td data-label="${esc(t('rules'))}">
-          <div class="admin-row">${rules}${u.rules.length ? '' : `<span class="muted">${esc(t('noRules'))}</span>`}</div>
-          <div class="admin-row rule-form">
-            <select class="select rule-app" data-form="userRule" data-id="${id}" data-field="app" aria-label="${esc(t('colApp'))}">${appOptions(rule.app, t('colApp'))}</select>
-            <select class="select rule-effect" data-form="userRule" data-id="${id}" data-field="effect" aria-label="${esc(t('colDefaultAccess'))}">${effectOptions(rule.effect)}</select>
-            <select class="select rule-role" data-form="userRule" data-id="${id}" data-field="role" aria-label="${esc(t('colDefaultRole'))}">${roleOptions(rule.role)}</select>
-            <input class="input rule-expires" type="date" data-form="userRule" data-id="${id}" data-field="expires" value="${esc(rule.expires)}" aria-label="${esc(t('expiresOn'))}">
-            <button class="btn btn--sm rule-set" type="button" data-action="set-user-rule" data-id="${id}">${esc(t('setRule'))}</button>
-          </div>
-        </td>
-      </tr>`;
-  }).join('');
+  const apps = state.data?.apps ?? [];
+  const groups = state.data?.groups ?? [];
+  const all = state.data?.users ?? [];
+  const f = state.forms.userFilter;
+  const shown = filterUsers(all, apps.map((a) => a.id), f);
+  $('#users-head').innerHTML = `<th scope="col">${esc(t('colUser'))}</th>`
+    + apps.map((a) => `<th scope="col">${esc(appNameOf(a.id))}</th>`).join('');
+  $('#users-body').innerHTML = shown.map((u) => `
+    <tr data-user="${esc(u.email)}">
+      <th class="access-user" scope="row" data-label="${esc(t('colUser'))}"><b>${esc(personLabel(u))}</b><small class="muted block">${esc(u.email)}</small></th>
+      ${apps.map((a) => accessCell(u, a, groups)).join('')}
+    </tr>`).join('');
+  $('#users-count').hidden = !(f.query.trim() || f.access);
+  $('#users-count').textContent = t('usersCount', { shown: shown.length, total: all.length });
+  const none = all.length > 0 && shown.length === 0;
+  $('#access-users').hidden = none;
+  $('#users-empty').hidden = !none;
+  $('#users-empty').textContent = t('noUserMatch');
 }
 
 function renderDomains() {
@@ -270,9 +313,12 @@ function paintAdmin() {
   $('#access-error').hidden = !state.error;
   $('#access-error-text').textContent = state.error;
   $('#access-retry').hidden = !state.loadFailed;
+  $('#users-error').hidden = !state.userError;
+  $('#users-error-text').textContent = state.userError;
   renderApps();
   renderGroups();
   renderUserForm();
+  renderFilter();
   renderUsers();
   renderDomains();
   renderDomainForm();
@@ -288,6 +334,7 @@ function paint() {
   $('#view-admin').hidden = !admin;
   if (admin) paintAdmin();
   else paintGate();
+  paintEditor();
 }
 
 /* ---------- events (delegated: the rows are re-rendered after every change) ---------- */
@@ -302,9 +349,16 @@ function onFormInput(e) {
   if (form === 'newGroup') state.forms.newGroup = value;
   else if (form === 'rename') state.forms.renames[id] = value;
   else if (form === 'groupRule') (state.forms.groupRules[id] ??= blankRule())[field] = value;
-  else if (form === 'userRule') (state.forms.userRules[id] ??= blankRule())[field] = value;
   else if (form === 'newUser') state.forms.newUser.email = value;
   else if (form === 'newUserApp') state.forms.newUser.apps[id] = value;
+  else if (form === 'userFilter') {
+    const f = state.forms.userFilter;
+    // A 'change' after an 'input' with the same value, or one fired on blur, must not redraw the table: a click on a cell would be lost.
+    if (f[field] === value) return;
+    f[field] = value;
+    if (field === 'access') renderFilter();
+    renderUsers();
+  }
   else if (form === 'newUserGroup') {
     const others = state.forms.newUser.groups.filter((g) => g !== id);
     state.forms.newUser.groups = el.checked ? [...others, id] : others;
@@ -321,6 +375,8 @@ function onChange(e) {
     run(() => repo.setAppDefault(el.dataset.id, access, role));
   } else if (el.dataset.change === 'add-member' && el.value) {
     run(() => repo.addGroupMember(el.dataset.id, el.value));
+  } else if (el.name === 'access-choice') {
+    showExpires(el.value);
   }
 }
 
@@ -347,20 +403,25 @@ function onClick(e) {
       break;
     }
     case 'remove-group-rule': run(() => repo.removeGroupRule(id, el.dataset.app)); break;
-    case 'set-user-rule': {
-      const f = state.forms.userRules[id];
-      if (f?.app) run(() => repo.setUserRule(id, f.app, f.effect, f.role, expiryIso(f.expires)));
-      break;
-    }
-    case 'remove-user-rule': run(() => repo.removeUserRule(id, el.dataset.app)); break;
+    case 'toggle-new-user': toggleNewUser(); break;
+    case 'edit-access': openAccess(id, el.dataset.app); break;
+    case 'close-access': $('#dlg-access').close(); break;
     case 'mark-verified': run(() => repo.markDomainVerified(id)); break;
     case 'copy-invite': copyInvite(); break;
     case 'reload': state.error = ''; refresh(); break;
   }
 }
 
+/* Opens or closes the add-user form. Closing keeps what was typed. */
+function toggleNewUser() {
+  state.adding = !state.adding;
+  paint();
+  if (state.adding) $('#new-user-email').focus();
+}
+
 /* Creates the account, then gives its groups and rules. The link is shown even when a rule fails: the account exists by then,
-   and the form keeps its values so sending it again finishes the work (with a new link). */
+   and the form keeps its values so sending it again finishes the work (with a new link). The form closes and the filter is
+   reset only when all of it worked, so the new row shows. */
 async function addUser() {
   const email = state.forms.newUser.email.trim();
   const bad = !emailOk(email);
@@ -373,16 +434,19 @@ async function addUser() {
   state.inviting = true;
   state.invite = null;
   paint();
-  await run(async () => {
+  const ok = await run(async () => {
     try {
       const invited = await repo.inviteUser(email);
       state.invite = { email: invited.email, link: inviteLink(location.origin, invited) };
       await repo.grant(invited.id, grants);
       state.forms.newUser = blankUser();
+      state.adding = false;
+      state.forms.userFilter = blankFilter();
     } finally {
       state.inviting = false;
     }
-  });
+  }, 'userError');
+  if (ok) $('#invite-copy').focus();
 }
 
 async function copyInvite() {
@@ -404,6 +468,8 @@ function onSubmit(e) {
     if (name) run(async () => { await repo.createGroup(name); state.forms.newGroup = ''; });
   } else if (kind === 'add-user') {
     addUser();
+  } else if (kind === 'save-access') {
+    saveAccess();
   } else if (kind === 'add-domain') {
     const f = state.forms.domain;
     const host = f.host.trim();
@@ -413,6 +479,75 @@ function onSubmit(e) {
       state.forms.domain = blankDomain();
     });
   }
+}
+
+/* ---------- the access dialog: one user's own rule for one app ---------- */
+
+/* Opens the dialog on a cell. The choice and the date are the user's own rule, if there is one. */
+function openAccess(userId, appId) {
+  const user = state.data?.users.find((u) => u.id === userId);
+  if (!user) return;
+  const choice = ownChoice(user, appId);
+  state.editing = { userId, appId };
+  for (const input of document.querySelectorAll('#access-form input[name="access-choice"]')) {
+    input.checked = input.value === choice.choice;
+  }
+  $('#access-expires').value = choice.expires;
+  showExpires(choice.choice);
+  paintEditor();
+  $('#dlg-access').showModal();
+}
+
+/* The date is only asked when the choice sets a rule. */
+function showExpires(choice) {
+  $('#access-expires-field').hidden = choice === '';
+}
+
+/* The title and the person follow the language and the data. The choice and the date are not touched here. */
+function paintEditor() {
+  const ed = state.editing;
+  if (!ed) return;
+  const user = state.data?.users.find((u) => u.id === ed.userId);
+  if (!user) return;
+  $('#dlg-access-title').textContent = t('accessTo', { app: appNameOf(ed.appId) });
+  const label = personLabel(user);
+  $('#dlg-access-user').textContent = label === user.email ? label : `${label} (${user.email})`;
+}
+
+/* The values are read before the dialog closes. '' removes the user's own rule (only when there is one), the others set it.
+   Then the lists are read again. The same cell gets the focus again: it is drawn again, so it is found by its ids. When the
+   filter hides its row now, the search box gets the focus instead. A failure is shown next to the table, and scrolled to. */
+async function saveAccess() {
+  const ed = state.editing;
+  if (!ed) return;
+  const { userId, appId } = ed;
+  const choice = $('#access-form input[name="access-choice"]:checked')?.value ?? '';
+  const expires = $('#access-expires').value;
+  const user = state.data?.users.find((u) => u.id === userId);
+  const hasOwn = Boolean(user?.rules.some((r) => r.app_id === appId));
+  $('#dlg-access').close();
+  const ok = await run(async () => {
+    if (choice === '') {
+      if (hasOwn) await repo.removeUserRule(userId, appId);
+    } else if (choice === 'deny') {
+      await repo.setUserRule(userId, appId, 'deny', 'member', expiryIso(expires));
+    } else {
+      await repo.setUserRule(userId, appId, 'allow', choice, expiryIso(expires));
+    }
+  }, 'userError');
+  if (!focusCell(userId, appId)) $('#users-query').focus();
+  if (!ok) $('#users-error').scrollIntoView({ block: 'nearest' });
+}
+
+/* Gives the focus to the cell of a user and an app. Returns false when no such cell is drawn (the filter hides it). */
+function focusCell(userId, appId) {
+  for (const cell of document.querySelectorAll('.access-cell')) {
+    if (cell.dataset.id === userId && cell.dataset.app === appId) {
+      cell.focus();
+      return true;
+    }
+  }
+  return false;
 }
 
 /* ---------- preferences ---------- */
@@ -449,6 +584,8 @@ async function start() {
   document.addEventListener('input', onFormInput);
   document.addEventListener('change', (e) => { onFormInput(e); onChange(e); });
   document.addEventListener('submit', onSubmit);
+  // Closed by Save, Cancel or Escape: the choice is no longer being edited.
+  $('#dlg-access').addEventListener('close', () => { state.editing = null; });
   state.signin = mountSignIn($('#signin-slot'), {
     client,
     t,

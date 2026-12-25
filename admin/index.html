@@ -132,10 +132,14 @@
       <div class="admin-groups" id="access-groups"></div>
     </section>
 
-    <!-- Users: resolved access, and their own rules -->
+    <!-- Users: one row per user, one cell per app. A cell opens the access dialog below. -->
     <section class="card admin-card" aria-labelledby="sec-users">
-      <h2 class="section__title" id="sec-users" data-i18n="accessUsers">Users</h2>
-      <form class="admin-group" id="new-user-form" data-submit="add-user" aria-labelledby="new-user-title" novalidate>
+      <div class="admin-row users-head">
+        <h2 class="section__title" id="sec-users" data-i18n="accessUsers">Users</h2>
+        <button class="btn btn--sm btn--primary" type="button" id="new-user-toggle" data-action="toggle-new-user" aria-controls="new-user-form" aria-expanded="false">+ Add user</button>
+      </div>
+      <p class="muted" data-i18n="usersHint">Select a cell to change a person’s access to an app.</p>
+      <form class="admin-group" id="new-user-form" data-submit="add-user" aria-labelledby="new-user-title" novalidate hidden>
         <h3 id="new-user-title" data-i18n="addUserTitle">Add a user</h3>
         <div class="field">
           <label for="new-user-email" data-i18n="email">Email</label>
@@ -162,16 +166,28 @@
           <button class="btn btn--sm" type="button" data-action="copy-invite" id="invite-copy" data-i18n="copyLink">Copy link</button>
         </div>
       </div>
+      <div class="notice" id="users-error" role="alert" hidden>
+        <span data-icon="alert"></span>
+        <span class="notice__text" id="users-error-text"></span>
+      </div>
+      <!-- Filter: the matrix shows the users that match -->
+      <div class="admin-row users-tools" id="users-tools">
+        <input class="input" id="users-query" type="search" data-form="userFilter" data-field="query" data-i18n-placeholder="searchUsers" data-i18n-label="searchUsers">
+        <select class="select" id="users-access" data-form="userFilter" data-field="access" data-i18n-label="filterAccess">
+          <option value="" data-i18n="allUsers">All users</option>
+          <option value="admin" data-i18n="onlyAdmins">Only admins</option>
+          <option value="denied" data-i18n="onlyDenied">Only denied</option>
+        </select>
+        <select class="select" id="users-app" data-form="userFilter" data-field="app" data-i18n-label="filterApp"></select>
+      </div>
+      <p class="muted" id="users-count" role="status" hidden></p>
       <div class="table-wrap">
-        <table class="admin-table" id="access-users">
-          <thead><tr>
-            <th scope="col" data-i18n="colUser">User</th>
-            <th scope="col" data-i18n="resolved">Current access</th>
-            <th scope="col" data-i18n="rules">Rules</th>
-          </tr></thead>
+        <table class="admin-table access-matrix" id="access-users">
+          <thead><tr id="users-head"></tr></thead>
           <tbody id="users-body"></tbody>
         </table>
       </div>
+      <p class="muted" id="users-empty" hidden></p>
     </section>
 
     <!-- Domains: the TXT record that proves ownership, then manual verification -->
@@ -201,6 +217,29 @@
     </section>
   </main>
 </div>
+
+<!-- Access dialog: one user's own rule for one app (opened from a cell of the users table) -->
+<dialog class="sheet" id="dlg-access" aria-labelledby="dlg-access-title">
+  <form class="sheet__form" id="access-form" data-submit="save-access">
+    <h2 class="sheet__title" id="dlg-access-title"></h2>
+    <p class="sheet__body" id="dlg-access-user"></p>
+    <fieldset class="new-user__set">
+      <legend data-i18n="permissions">Permissions</legend>
+      <label class="check"><input type="radio" name="access-choice" value=""> <span data-i18n="noOwnRule">No personal rule (group, else default)</span></label>
+      <label class="check"><input type="radio" name="access-choice" value="member"> <span data-i18n="member">Member</span></label>
+      <label class="check"><input type="radio" name="access-choice" value="admin"> <span data-i18n="roleAdmin">Admin</span></label>
+      <label class="check"><input type="radio" name="access-choice" value="deny"> <span data-i18n="noAccess">No access</span></label>
+    </fieldset>
+    <div class="field" id="access-expires-field" hidden>
+      <label for="access-expires" data-i18n="expiresOn">Expires on</label>
+      <input class="input" id="access-expires" type="date">
+    </div>
+    <div class="sheet__actions">
+      <button class="btn" type="button" data-action="close-access" data-i18n="cancel">Cancel</button>
+      <button class="btn btn--primary" type="submit" id="access-save" data-i18n="save">Save</button>
+    </div>
+  </form>
+</dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
