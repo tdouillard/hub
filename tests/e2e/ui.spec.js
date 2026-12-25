@@ -95,7 +95,7 @@ test('the listbox is not clipped by the table and closes on Escape and an outsid
 });
 
 test('keyboard: arrows move, Enter chooses, type-ahead jumps, and the native select follows', async ({ page }) => {
-  await fakeHub(page, { session: true, access: ADMIN });
+  const db = await fakeHub(page, { session: true, access: ADMIN });
   await page.goto('/admin/');
   const button = dropdownOf(page, APP_ACCESS);
   await expect(page.locator(APP_ACCESS)).toHaveValue('deny');
@@ -106,6 +106,9 @@ test('keyboard: arrows move, Enter chooses, type-ahead jumps, and the native sel
   await page.keyboard.press('Enter');
   await expect(page.locator(APP_ACCESS)).toHaveValue('allow');
   await expect(page.locator('.pb-dropdown__list')).toHaveCount(0);
+  // The change reloads the four lists and draws the table again: wait for the last one, or the next keys reach a removed button.
+  await expect.poll(() => db.accessCalls.filter((c) => c.name === 'access_list_domains').length).toBe(2);
+  await page.waitForLoadState('networkidle');
   await button.focus();
   await page.keyboard.press('Space');
   await page.keyboard.press('d');
