@@ -282,3 +282,31 @@ test('getAuthorization and consentAuthorization use the OAuth endpoints with the
   assert.deepEqual(requests[1].body, { action: 'approve' });
   assert.equal(requests[1].headers.Authorization, 'Bearer access-1');
 });
+
+test('acceptInvite exchanges the token of the link for a session, without a user token', async () => {
+  const storage = memoryStorage();
+  const { fetchFn, requests } = scriptedFetch([['/auth/v1/verify', { body: session() }]]);
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn });
+  await auth.acceptInvite('hash-1');
+  assert.deepEqual(requests[0].body, { type: 'invite', token_hash: 'hash-1' });
+  assert.equal(requests[0].headers.Authorization, 'Bearer anon');
+  assert.equal(JSON.parse(storage.getItem(SESSION_KEY)).access_token, 'access-1');
+});
+
+test('acceptInvite keeps the current session when the token is refused', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify(session({ expires_at: 2_000_000 })) });
+  const { fetchFn } = scriptedFetch([['/auth/v1/verify', { status: 403, body: { error_code: 'otp_expired', msg: 'expired' } }]]);
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn });
+  await assert.rejects(auth.acceptInvite('old'), { code: 'otp_expired' });
+  assert.equal(auth.session.access_token, 'access-1');
+});
+
+test('invoke posts to the Edge Function with the user token', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify(session({ expires_at: 2_000_000 })) });
+  const { fetchFn, requests } = scriptedFetch([['/functions/v1/some-function', { body: { ok: true } }]]);
+  const auth = new HubAuth({ url: URL_, key: 'anon', storage, fetchFn, now: () => 1_000_000 });
+  assert.deepEqual(await auth.invoke('some-function', { a: 1 }), { ok: true });
+  assert.equal(requests[0].method, 'POST');
+  assert.equal(requests[0].headers.Authorization, 'Bearer access-1');
+  assert.deepEqual(requests[0].body, { a: 1 });
+});

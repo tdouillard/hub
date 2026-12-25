@@ -4,6 +4,8 @@
 import { localized } from './registry.js';
 
 export const blankRule = () => ({ app: '', effect: 'allow', role: 'member', expires: '' });
+/* The add-user form. apps: { appId: choice }, where choice is '' (the app's default), 'member', 'admin' or 'deny'. */
+export const blankUser = () => ({ email: '', groups: [], apps: {} });
 export const blankDomain = () => ({ host: '', app: '', kind: 'app' });
 
 /* The RPC calls of the page. Each one is a POST to /rest/v1/rpc/<name> in the public schema, with the bearer token of
@@ -37,6 +39,24 @@ export class AccessRepository {
   setGroupRule(groupId, appId, effect, role) { return this.#rpc('access_set_group_rule', { group_id: groupId, app_id: appId, effect, role }); }
   removeGroupRule(groupId, appId) { return this.#rpc('access_remove_group_rule', { group_id: groupId, app_id: appId }); }
 
+  /* Creates the account (Edge Function access-invite-user: only the service key can) and returns { id, email, token }.
+     A person who was invited but never opened the link gets a new token. A browser reports a function that is not deployed
+     as a network error, so that case has its own message. */
+  async inviteUser(email) {
+    try {
+      return await this.client.invoke('access-invite-user', { email });
+    } catch (e) {
+      if (e.status === 0 || e.status === 404) throw Object.assign(new Error('invite_unavailable'), { code: 'invite_unavailable' });
+      throw e;
+    }
+  }
+
+  /* Groups and rules of a new user, one call after the other. Every call can be repeated safely. */
+  async grant(userId, { groups, rules }) {
+    for (const groupId of groups) await this.addGroupMember(groupId, userId);
+    for (const r of rules) await this.setUserRule(userId, r.app, r.effect, r.role, null);
+  }
+
   /* expiresAt: an ISO timestamp, or null for a rule without end. */
   setUserRule(userId, appId, effect, role, expiresAt) {
     return this.#rpc('access_set_user_rule', { user_id: userId, app_id: appId, effect, role, expires_at: expiresAt || null });
@@ -58,6 +78,11 @@ const ERROR_KEYS = {
   unknown_group: 'errUnknownGroup',
   invalid_hostname: 'errInvalidHostname',
   unknown_domain: 'errUnknownDomain',
+  invalid_email: 'emailErr',
+  email_exists: 'errEmailExists',
+  invite_unavailable: 'errInviteUnavailable',
+  invite_failed: 'errInviteFailed',
+  unavailable: 'errInviteFailed',
 };
 
 /* The copy key for a failed call, or null when the error is not one the page names.
@@ -109,6 +134,15 @@ export function accessText(access, appIds, nameOf, t) {
   const parts = appIds.filter((id) => access?.[id]).map((id) => `${nameOf(id)}: ${roleLabel(access[id], t)}`);
   return parts.length ? parts.join(' · ') : t('noAccess');
 }
+
+/* The rules to write for the choices of the add-user form. An app left on its default gets no rule. */
+export function rulesOf(choices) {
+  return Object.entries(choices).filter(([, choice]) => choice).map(([app, choice]) => (
+    choice === 'deny' ? { app, effect: 'deny', role: 'member' } : { app, effect: 'allow', role: choice }));
+}
+
+/* What a user without a rule gets from an app: "Member", "Administrator" or "No access". */
+export const defaultText = (app, t) => (app.default_access === 'allow' ? roleLabel(app.default_role, t) : t('noAccess'));
 
 /* The users who are not yet in the group (the "add member" list). */
 export const nonMembers = (users, group) => users.filter((u) => !group.members.some((m) => m.user_id === u.id));

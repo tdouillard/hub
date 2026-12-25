@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  AccessRepository, errorKey, errorText, appName, ruleText, accessText, nonMembers, expiryIso, localDate, blankRule,
+  AccessRepository, errorKey, errorText, appName, ruleText, accessText, nonMembers, expiryIso, localDate, blankRule, rulesOf, defaultText,
 } from '../../src/accessAdmin.js';
 import { STRINGS, createT } from '../../src/i18n.js';
 import { ALPHA, BETA } from '../fixtures/registry.js';
@@ -169,4 +169,36 @@ test('expiryIso: the end of the chosen day as an ISO timestamp; null without a v
 
 test('blankRule starts as allow for members, with no app and no end', () => {
   assert.deepEqual(blankRule(), { app: '', effect: 'allow', role: 'member', expires: '' });
+});
+
+test('rulesOf: one rule per app with a choice; an app left on its default gets none', () => {
+  assert.deepEqual(rulesOf({ alpha: 'admin', beta: '', gamma: 'deny', delta: 'member' }), [
+    { app: 'alpha', effect: 'allow', role: 'admin' },
+    { app: 'gamma', effect: 'deny', role: 'member' },
+    { app: 'delta', effect: 'allow', role: 'member' },
+  ]);
+  assert.deepEqual(rulesOf({}), []);
+});
+
+test('defaultText: the default role when the app is open by default, else No access', () => {
+  assert.equal(defaultText({ default_access: 'allow', default_role: 'member' }, t), 'Member');
+  assert.equal(defaultText({ default_access: 'deny', default_role: 'admin' }, t), 'No access');
+});
+
+test('grant adds the groups, then the rules', async () => {
+  const client = fakeClient();
+  await new AccessRepository(client).grant('u9', { groups: ['g1'], rules: rulesOf({ alpha: 'member' }) });
+  assert.deepEqual(client.calls.map((c) => [c.path, c.body]), [
+    ['/rpc/access_add_group_member', { group_id: 'g1', member_id: 'u9' }],
+    ['/rpc/access_set_user_rule', { user_id: 'u9', app_id: 'alpha', effect: 'allow', role: 'member', expires_at: null }],
+  ]);
+});
+
+test('inviteUser: a function that cannot be reached has its own message; other errors keep theirs', async () => {
+  const failing = (error) => new AccessRepository({ invoke: async () => { throw error; } }).inviteUser('a@example.com').then(() => null, errorKey);
+  assert.equal(await failing({ status: 0, code: 'network' }), 'errInviteUnavailable');
+  assert.equal(await failing({ status: 404, code: 'NOT_FOUND' }), 'errInviteUnavailable');
+  assert.equal(await failing({ status: 409, code: 'email_exists', message: 'email_exists' }), 'errEmailExists');
+  assert.equal(await failing({ status: 403, code: '42501', message: 'forbidden' }), 'errForbidden');
+  assert.equal(await failing({ status: 502, code: 'invite_failed', message: 'invite_failed' }), 'errInviteFailed');
 });

@@ -115,6 +115,7 @@ html[data-framed] body { display: none; }
 .brand__mark .od-icon { --od-icon-size: 24px; }
 .brand__name { font-family: var(--pb-font-display); font-weight: 800; font-size: var(--pb-fs-xl); }
 .signin__lead { color: var(--pb-mute); margin-top: var(--pb-s3); }
+.signin__hint { color: var(--pb-mute); font-size: var(--pb-fs-sm); }
 .signin__form { padding: var(--pb-s5); display: grid; gap: var(--pb-s4); }
 .signin__form .btn--primary { min-height: 52px; }
 .form-error { color: var(--pb-bad-text); font-size: var(--pb-fs-sm); }

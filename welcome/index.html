@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://mjmgvomutmbvrkipszlv.supabase.co; img-src 'self' data: blob: https://mjmgvomutmbvrkipszlv.supabase.co; style-src 'self'; script-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title data-i18n="welcomeTitle">Welcome · Hub</title>
+<script src="/src/framebust.js"></script>
+<script src="/src/theme-boot.js"></script>
+<link rel="stylesheet" href="/vendor/pebble/tokens.css">
+<link rel="stylesheet" href="/vendor/pebble/button.css">
+<link rel="stylesheet" href="/vendor/pebble/form.css">
+<link rel="stylesheet" href="/vendor/pebble/dropdown.css">
+<link rel="stylesheet" href="/vendor/pebble/menu.css">
+<link rel="stylesheet" href="/styles/fonts.css">
+<link rel="stylesheet" href="/styles/hub.css">
+<script src="/config.js"></script>
+<script type="module" src="/src/welcome.js"></script>
+</head>
+<body>
+
+<div class="signin" id="view-welcome">
+  <div class="signin__bar">
+    <label class="sr-only" for="lang-select" data-i18n="lang">Language</label>
+    <select class="select" id="lang-select" data-lang-select>
+      <option value="en">EN</option>
+      <option value="fr">FR</option>
+      <option value="de">DE</option>
+    </select>
+    <button class="btn btn--icon" type="button" data-theme-toggle id="theme-btn"></button>
+  </div>
+  <main class="signin__main">
+    <div class="signin__col">
+      <div>
+        <div class="brand">
+          <span class="icon-tile brand__mark" data-icon="hub"></span>
+          <h1 class="brand__name" data-i18n="welcomeTitle">Welcome to the Hub</h1>
+        </div>
+        <p class="signin__lead" data-i18n="welcomeLead">Choose a password. It signs you in to all your apps.</p>
+      </div>
+
+      <form class="card signin__form" id="w-form" novalidate hidden>
+        <div class="field">
+          <label for="w-email" data-i18n="email">Email</label>
+          <input class="input" id="w-email" type="email" autocomplete="username" readonly>
+        </div>
+        <div class="field">
+          <label for="w-password" data-i18n="newPassword">New password</label>
+          <input class="input" id="w-password" type="password" autocomplete="new-password" aria-describedby="w-hint w-password-err">
+          <p class="signin__hint" id="w-hint" data-i18n="passwordRule">At least 8 characters.</p>
+          <p class="field-error" id="w-password-err" hidden><span data-icon="alert"></span><span data-i18n="passwordShort"></span></p>
+        </div>
+        <div class="field">
+          <label for="w-confirm" data-i18n="confirmPassword">Confirm the password</label>
+          <input class="input" id="w-confirm" type="password" autocomplete="new-password" aria-describedby="w-confirm-err">
+          <p class="field-error" id="w-confirm-err" hidden><span data-icon="alert"></span><span data-i18n="passwordMismatch"></span></p>
+        </div>
+        <p class="field-error" id="w-error" role="alert" hidden><span data-icon="alert"></span><span id="w-error-text"></span></p>
+        <button class="btn btn--primary btn--block btn--tall" type="submit" id="w-submit" data-i18n="createAccount">Create my account</button>
+      </form>
+
+      <!-- No token in the link, or the server refused it -->
+      <section class="card signin__form" id="w-invalid" role="alert" hidden>
+        <p data-i18n="inviteInvalid">This invitation link has expired or was already used. Ask the admin for a new one.</p>
+        <a class="btn btn--ghost" href="/" data-i18n="backHub">Back to the hub</a>
+      </section>
+    </div>
+  </main>
+</div>
+</body>
+</html>

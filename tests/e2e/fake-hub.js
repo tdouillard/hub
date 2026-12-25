@@ -169,6 +169,9 @@ export async function fakeHub(page, options = {}) {
     mfaCode: '123456',
     platform: platformData(email),
     accessCalls: [],
+    invites: [],       // emails sent to the access-invite-user function
+    verifies: [],      // invitation tokens used
+    passwords: [],     // passwords set
   };
   const user = () => ({ id: 'u1', email, user_metadata: db.metadata, factors: db.factors });
   const tokenFor = (aal) => fakeToken({ sub: 'u1', email, role: 'authenticated', aal, app_access: access });
@@ -227,6 +230,20 @@ export async function fakeHub(page, options = {}) {
       db.lastAal = 'aal1';
       return json(200, sessionFor('aal1'));
     }
+    if (path === '/auth/v1/verify' && method === 'POST') {
+      db.verifies.push(body);
+      if (body.token_hash === 'expired') return json(403, { code: 403, error_code: 'otp_expired', msg: 'Email link is invalid or has expired' });
+      return json(200, sessionFor('aal1'));
+    }
+    // The Edge Function: refuses an active account, else creates the user without any rule.
+    if (path === '/functions/v1/access-invite-user' && method === 'POST') {
+      if (bearerClaims(req.headers().authorization)?.app_access?.platform !== 'admin') return json(403, { code: '42501', message: 'forbidden' });
+      db.invites.push(body.email);
+      if (db.platform.users.some((u) => u.email === body.email)) return json(409, { code: 'email_exists', message: 'email_exists' });
+      const id = `new-${db.invites.length}`;
+      db.platform.users.push({ id, email: body.email, name: '', rules: [] });
+      return json(200, { id, email: body.email, token: `invite-${db.invites.length}` });
+    }
     if (path === '/auth/v1/user' && method === 'GET') return json(200, user());
     if (path === '/auth/v1/user' && method === 'PUT') {
       const body = req.postDataJSON();
@@ -235,6 +252,10 @@ export async function fakeHub(page, options = {}) {
         if (body.nonce !== REAUTH_CODE) return json(422, { code: 'reauth_nonce_missing', msg: 'Invalid nonce' });
         db.emailChanges.push(body.email);
         return json(200, user());
+      }
+      if (body.password !== undefined) {
+        if (body.password === 'weak-password') return json(422, { code: 422, error_code: 'weak_password', msg: 'Password is too weak' });
+        db.passwords.push(body.password);
       }
       db.metadataUpdates.push(body);
       db.metadata = { ...db.metadata, ...(body.data || {}) };

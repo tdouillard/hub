@@ -69,7 +69,7 @@ test('kit/theme-boot.js and src/theme-boot.js have the same code (only the comme
 });
 
 test('every Hub page loads theme-boot.js synchronously, before its stylesheets and module scripts', () => {
-  for (const page of ['index.html', 'admin/index.html', 'signout/index.html', 'oauth/consent/index.html']) {
+  for (const page of ['index.html', 'admin/index.html', 'signout/index.html', 'oauth/consent/index.html', 'welcome/index.html']) {
     const html = readFileSync(new URL(page, root), 'utf8');
     const boot = html.search(/<script src="\/?src\/theme-boot\.js"><\/script>/);
     assert.ok(boot > 0, `${page} loads src/theme-boot.js as a classic script`);

@@ -1,0 +1,6 @@
+# Only the settings of access-invite-user. Everything else of the Supabase project belongs to the platform repository.
+
+[functions.access-invite-user]
+# No platform JWT check. The function passes the caller's token to PostgREST, which checks it and the platform
+# administrator role (access_list_apps). See supabase/functions/access-invite-user/handler.js.
+verify_jwt = false

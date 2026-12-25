@@ -116,6 +116,12 @@ export class HubAuth {
     return this.user;
   }
 
+  /* Uses the one-time token of an invitation link: the account becomes active and this browser is signed in as it. */
+  async acceptInvite(token) {
+    this.#storeTokens(await this.#call('/auth/v1/verify', { method: 'POST', body: { type: 'invite', token_hash: token } }));
+    return this.user;
+  }
+
   /* Drops the local session first, then tells GoTrue (this browser only). Never throws. */
   async signOut() {
     const token = this.session?.access_token;
@@ -276,6 +282,11 @@ export class HubAuth {
   /* PostgREST call as the signed-in user, in `schema` (RPCs and profiles live in public). Refreshes once on a 401. */
   async rest(path, { schema = this.schema, method = 'GET', headers = {}, ...options } = {}) {
     return this.#authorized(`/rest/v1${path}`, { ...options, method, headers: { ...profileHeaders(method, schema), ...headers } });
+  }
+
+  /* Calls an Edge Function of the project as the signed-in user. */
+  async invoke(name, body = {}) {
+    return this.#authorized(`/functions/v1/${name}`, { method: 'POST', body });
   }
 
   /* Any call with the current access token; on a 401 the token is refreshed once and the call repeated. */

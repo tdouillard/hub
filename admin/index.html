@@ -135,6 +135,33 @@
     <!-- Users: resolved access, and their own rules -->
     <section class="card admin-card" aria-labelledby="sec-users">
       <h2 class="section__title" id="sec-users" data-i18n="accessUsers">Users</h2>
+      <form class="admin-group" id="new-user-form" data-submit="add-user" aria-labelledby="new-user-title" novalidate>
+        <h3 id="new-user-title" data-i18n="addUserTitle">Add a user</h3>
+        <div class="field">
+          <label for="new-user-email" data-i18n="email">Email</label>
+          <input class="input" id="new-user-email" type="email" autocomplete="off" placeholder="name@example.com" data-form="newUser" aria-describedby="new-user-email-err">
+          <p class="field-error" id="new-user-email-err" hidden><span data-icon="alert"></span><span data-i18n="emailErr"></span></p>
+        </div>
+        <fieldset class="new-user__set" id="new-user-groups">
+          <legend data-i18n="accessGroups">Groups</legend>
+          <div class="admin-row" id="new-user-groups-list"></div>
+        </fieldset>
+        <fieldset class="new-user__set">
+          <legend data-i18n="permissions">Permissions</legend>
+          <div class="new-user__apps" id="new-user-apps"></div>
+        </fieldset>
+        <p class="muted" data-i18n="addUserHint"></p>
+        <div class="admin-row">
+          <button class="btn btn--primary" type="submit" id="new-user-submit" data-i18n="addUser">+ Add user</button>
+        </div>
+      </form>
+      <div class="admin-note invite" id="invite" role="status" hidden>
+        <p id="invite-text"></p>
+        <div class="admin-row">
+          <input class="input" id="invite-link" readonly data-i18n-label="inviteLinkLabel">
+          <button class="btn btn--sm" type="button" data-action="copy-invite" id="invite-copy" data-i18n="copyLink">Copy link</button>
+        </div>
+      </div>
       <div class="table-wrap">
         <table class="admin-table" id="access-users">
           <thead><tr>

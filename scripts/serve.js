@@ -11,6 +11,7 @@ const PUBLIC = [
   /^\/admin\/index\.html$/,
   /^\/signout\/index\.html$/,
   /^\/account\/index\.html$/,
+  /^\/welcome\/index\.html$/,
   /^\/(src|styles|vendor|kit)\//,
 ];
 const TYPES = {
@@ -24,6 +25,7 @@ export function resolvePath(pathname) {
   if (pathname === '/admin' || pathname === '/admin/') return '/admin/index.html';
   if (pathname === '/signout' || pathname === '/signout/') return '/signout/index.html';
   if (pathname === '/account' || pathname === '/account/') return '/account/index.html';
+  if (pathname === '/welcome' || pathname === '/welcome/') return '/welcome/index.html';
   return pathname;
 }
 

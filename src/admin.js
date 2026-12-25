@@ -5,7 +5,8 @@
 import { HubAuth } from './auth.js';
 import { appAccessOf, isPlatformAdmin } from './appAccess.js';
 import { createT, applyI18n, normalizeLang } from './i18n.js';
-import { esc, toast } from './ui.js';
+import { inviteLink } from './invite.js';
+import { esc, toast, emailOk, setFieldError } from './ui.js';
 import { paintIcons } from './icons.js';
 import { initialLang, initialTheme, saveLang, saveTheme, paintPrefs, bindPrefs } from './prefs.js';
 import { resolveSession } from './session.js';
@@ -13,7 +14,7 @@ import { mountSignIn } from './signinView.js';
 import { fetchRegistry } from './registry.js';
 import {
   AccessRepository, appName, errorText, ruleText, accessText, nonMembers, personLabel,
-  blankRule, blankDomain, expiryIso,
+  blankRule, blankDomain, blankUser, rulesOf, defaultText, expiryIso,
 } from './accessAdmin.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -33,8 +34,10 @@ const state = {
   loadFailed: false,       // the last read failed: the page offers Retry
   error: '',               // message of the last failed change
   lastTxt: null,           // the TXT record of the last domain added
+  invite: null,            // { email, link } of the last user added: the link is shown once, it is not stored
+  inviting: false,
   // What the forms hold: kept here so a re-render does not lose what was typed.
-  forms: { newGroup: '', renames: {}, groupRules: {}, userRules: {}, domain: blankDomain() },
+  forms: { newGroup: '', renames: {}, groupRules: {}, userRules: {}, domain: blankDomain(), newUser: blankUser() },
 };
 let translate = createT(state.lang);
 const t = (key, vars) => translate(key, vars);
@@ -185,6 +188,30 @@ function renderGroups() {
   }).join('');
 }
 
+/* The add-user form: groups to join, one choice per app, then the invitation link of the last user added. */
+function renderUserForm() {
+  const f = state.forms.newUser;
+  const groups = state.data?.groups ?? [];
+  $('#new-user-email').value = f.email;
+  $('#new-user-groups').hidden = !groups.length;
+  $('#new-user-groups-list').innerHTML = groups.map((g) => `
+    <label class="check"><input type="checkbox" data-form="newUserGroup" data-id="${esc(g.id)}"${f.groups.includes(g.id) ? ' checked' : ''}> ${esc(g.name)}</label>`).join('');
+  $('#new-user-apps').innerHTML = (state.data?.apps ?? []).map((a) => {
+    const choice = f.apps[a.id] ?? '';
+    return `
+      <div class="field">
+        <span class="new-user__app">${esc(appNameOf(a.id))}</span>
+        <select class="select" data-form="newUserApp" data-id="${esc(a.id)}" aria-label="${esc(appNameOf(a.id))}">
+          ${opt('', t('defaultIs', { value: defaultText(a, t) }), choice)}${roleOptions(choice)}${opt('deny', t('noAccess'), choice)}
+        </select>
+      </div>`;
+  }).join('');
+  $('#new-user-submit').disabled = state.inviting || !state.data;
+  $('#invite').hidden = !state.invite;
+  $('#invite-text').textContent = state.invite ? t('inviteReady', { email: state.invite.email }) : '';
+  $('#invite-link').value = state.invite?.link ?? '';
+}
+
 function renderUsers() {
   const appIds = (state.data?.apps ?? []).map((a) => a.id);
   $('#users-body').innerHTML = (state.data?.users ?? []).map((u) => {
@@ -245,6 +272,7 @@ function paintAdmin() {
   $('#access-retry').hidden = !state.loadFailed;
   renderApps();
   renderGroups();
+  renderUserForm();
   renderUsers();
   renderDomains();
   renderDomainForm();
@@ -275,7 +303,12 @@ function onFormInput(e) {
   else if (form === 'rename') state.forms.renames[id] = value;
   else if (form === 'groupRule') (state.forms.groupRules[id] ??= blankRule())[field] = value;
   else if (form === 'userRule') (state.forms.userRules[id] ??= blankRule())[field] = value;
-  else if (form === 'domain') state.forms.domain[field] = value;
+  else if (form === 'newUser') state.forms.newUser.email = value;
+  else if (form === 'newUserApp') state.forms.newUser.apps[id] = value;
+  else if (form === 'newUserGroup') {
+    const others = state.forms.newUser.groups.filter((g) => g !== id);
+    state.forms.newUser.groups = el.checked ? [...others, id] : others;
+  } else if (form === 'domain') state.forms.domain[field] = value;
 }
 
 /* A default changed in the apps table: the row's two selects are sent together. */
@@ -321,7 +354,43 @@ function onClick(e) {
     }
     case 'remove-user-rule': run(() => repo.removeUserRule(id, el.dataset.app)); break;
     case 'mark-verified': run(() => repo.markDomainVerified(id)); break;
+    case 'copy-invite': copyInvite(); break;
     case 'reload': state.error = ''; refresh(); break;
+  }
+}
+
+/* Creates the account, then gives its groups and rules. The link is shown even when a rule fails: the account exists by then,
+   and the form keeps its values so sending it again finishes the work (with a new link). */
+async function addUser() {
+  const email = state.forms.newUser.email.trim();
+  const bad = !emailOk(email);
+  setFieldError($('#new-user-email'), $('#new-user-email-err'), bad);
+  if (bad) return $('#new-user-email').focus();
+  if (state.inviting) return;
+  // Read now: the form stays usable while the calls run.
+  const known = new Set(state.data.groups.map((g) => g.id));
+  const grants = { groups: state.forms.newUser.groups.filter((id) => known.has(id)), rules: rulesOf(state.forms.newUser.apps) };
+  state.inviting = true;
+  state.invite = null;
+  paint();
+  await run(async () => {
+    try {
+      const invited = await repo.inviteUser(email);
+      state.invite = { email: invited.email, link: inviteLink(location.origin, invited) };
+      await repo.grant(invited.id, grants);
+      state.forms.newUser = blankUser();
+    } finally {
+      state.inviting = false;
+    }
+  });
+}
+
+async function copyInvite() {
+  try {
+    await navigator.clipboard.writeText(state.invite.link);
+    toast(t('linkCopied'));
+  } catch {
+    $('#invite-link').select(); // clipboard refused: the link is selected, ready for a manual copy
   }
 }
 
@@ -333,6 +402,8 @@ function onSubmit(e) {
   if (kind === 'create-group') {
     const name = state.forms.newGroup.trim();
     if (name) run(async () => { await repo.createGroup(name); state.forms.newGroup = ''; });
+  } else if (kind === 'add-user') {
+    addUser();
   } else if (kind === 'add-domain') {
     const f = state.forms.domain;
     const host = f.host.trim();
