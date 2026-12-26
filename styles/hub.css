@@ -1,10 +1,11 @@
 /* Hub styles. Tokens come from Pebble (vendor/pebble/tokens.css); this file holds the layout primitives and the
    components of the approved mockup (docs/mockup.html). No inline styles anywhere: the Content-Security-Policy forbids them. */
 
-@layer od-layout {
-  [hidden]:not([hidden="until-found" i]) { display: none !important; }
-  dialog:not([open]) { display: none !important; }
+/* Out of the layer: Safari before 15.4 skips a whole @layer block, and would show every hidden view. */
+[hidden]:not([hidden="until-found" i]) { display: none !important; }
+dialog:not([open]) { display: none !important; }
 
+@layer od-layout {
   :where(.od-stack,.od-row,.od-row-top,.od-cluster,.od-grid,.od-field,.od-stat,.od-cell,.od-tile) > :where(*) { min-width: 0; }
 
   .od-stack   { display: flex; flex-direction: column; gap: var(--od-gap, 8px); }

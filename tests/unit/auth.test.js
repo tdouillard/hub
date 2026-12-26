@@ -310,3 +310,28 @@ test('invoke posts to the Edge Function with the user token', async () => {
   assert.equal(requests[0].headers.Authorization, 'Bearer access-1');
   assert.deepEqual(requests[0].body, { a: 1 });
 });
+
+test('signOut ends this session only (the server ends all of them without a scope)', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify(session({ expires_at: 9e9 })) });
+  const { fetchFn, requests } = scriptedFetch([['/auth/v1/logout', { status: 204, body: null }]]);
+  const auth = new HubAuth({ url: URL_, key: 'k', storage, fetchFn });
+  await auth.signOut();
+  assert.equal(requests[0].path, '/auth/v1/logout?scope=local');
+});
+
+test('a session another tab renewed is taken, and the old refresh token is never sent', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify(session({ expires_at: 0 })) });
+  const { fetchFn, requests } = scriptedFetch([]);
+  const auth = new HubAuth({ url: URL_, key: 'k', storage, fetchFn });
+  storage.setItem(SESSION_KEY, JSON.stringify(session({ access_token: 'other-tab', refresh_token: 'refresh-2', expires_at: 9e9 })));
+  assert.equal(await auth.accessToken(), 'other-tab');
+  assert.equal(requests.length, 0);
+});
+
+test('calls made at the same time share one refresh', async () => {
+  const storage = memoryStorage({ [SESSION_KEY]: JSON.stringify(session({ expires_at: 0 })) });
+  const { fetchFn, requests } = scriptedFetch([['/auth/v1/token', { body: session({ access_token: 'fresh', refresh_token: 'refresh-2' }) }]]);
+  const auth = new HubAuth({ url: URL_, key: 'k', storage, fetchFn });
+  assert.deepEqual(await Promise.all([auth.accessToken(), auth.accessToken()]), ['fresh', 'fresh']);
+  assert.equal(requests.length, 1);
+});

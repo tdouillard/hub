@@ -24,7 +24,7 @@ export function appAccessOf(token) {
 
 /* True when the token lists this app (any role). */
 export function hasApp(token, appId) {
-  return Boolean(appId) && Object.hasOwn(appAccessOf(token), appId);
+  return Boolean(appId) && Object.prototype.hasOwnProperty.call(appAccessOf(token), appId);
 }
 
 /* The role of the user in this app ('member', 'admin', ...), or '' when the token does not list the app. */

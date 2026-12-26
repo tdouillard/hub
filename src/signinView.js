@@ -7,10 +7,10 @@ import { applyI18n } from './i18n.js';
 import { paintIcons } from './icons.js';
 
 const TEMPLATE = `
-  <div class="card signin__form" data-role="form">
+  <form class="card signin__form" data-role="form" novalidate>
     <div class="field">
       <label for="si-email" data-i18n="email"></label>
-      <input class="input" id="si-email" name="email" type="email" autocomplete="email" placeholder="name@example.com" aria-describedby="si-email-err" data-role="email">
+      <input class="input" id="si-email" name="email" type="email" autocomplete="username" placeholder="name@example.com" aria-describedby="si-email-err" data-role="email">
       <p class="field-error" id="si-email-err" data-role="email-err" hidden><span data-icon="alert"></span><span data-i18n="emailErr"></span></p>
     </div>
     <div class="field">
@@ -19,8 +19,8 @@ const TEMPLATE = `
       <p class="field-error" id="si-pw-err" data-role="pw-err" hidden><span data-icon="alert"></span><span data-role="pw-err-text" data-i18n="pwErr"></span></p>
     </div>
     <p class="field-error" data-role="form-err" hidden><span data-icon="alert"></span><span data-role="form-err-text"></span></p>
-    <button class="btn btn--primary btn--block btn--tall" type="button" data-role="submit"><span data-icon="lock"></span><span data-role="submit-label" data-i18n="signin"></span></button>
-  </div>
+    <button class="btn btn--primary btn--block btn--tall" type="submit" data-role="submit"><span data-icon="lock"></span><span data-role="submit-label" data-i18n="signin"></span></button>
+  </form>
   <div class="card signin__form mfa-step" data-role="mfa" hidden>
     <h2 class="sheet__title" data-i18n="mfaTitle"></h2>
     <p class="sheet__body" data-i18n="mfaBody"></p>
@@ -70,6 +70,7 @@ export function mountSignIn(root, { client, t, onSignedIn }) {
   }
 
   async function submit() {
+    if (busy) return;
     formError('');
     const email = el.email.value.trim();
     const password = el.password.value;
@@ -157,9 +158,8 @@ export function mountSignIn(root, { client, t, onSignedIn }) {
     el.email.focus();
   }
 
-  el.submit.addEventListener('click', submit);
-  el.password.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
-  el.email.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+  // A real form: Safari offers to save the password only then. Enter submits it too.
+  el.form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
   el.email.addEventListener('blur', () => { if (el.email.value) setFieldError(el.email, el.emailErr, !emailOk(el.email.value)); });
   el.password.addEventListener('blur', () => { if (el.password.value) setFieldError(el.password, el.pwErr, false); });
   el.email.addEventListener('input', () => { if (el.email.getAttribute('aria-invalid') === 'true') setFieldError(el.email, el.emailErr, !emailOk(el.email.value)); });

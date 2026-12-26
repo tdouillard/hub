@@ -165,7 +165,7 @@ test('signOut clears the session even when the server call fails', async () => {
   await client.signOut();
   assert.equal(client.user, null);
   assert.equal(storage.getItem('app.session'), null);
-  assert.equal(calls[0].path, '/auth/v1/logout');
+  assert.equal(calls[0].path, '/auth/v1/logout?scope=local');
   assert.equal(calls[0].init.headers.Authorization, 'Bearer tok-1');
 });
 
@@ -225,4 +225,36 @@ test('forgetSession drops the session without calling the server', () => {
   assert.equal(client.user, null);
   assert.equal(storage.getItem('app.session'), null);
   assert.equal(calls.length, 0);
+});
+
+test('calls made at the same time share one refresh', async () => {
+  const { client, calls } = makeClient({ session: stale, answer: () => reply(200, { access_token: 'new', refresh_token: 'ref-2', expires_in: 900 }) });
+  assert.deepEqual(await Promise.all([client.accessToken(), client.accessToken(), client.accessToken()]), ['new', 'new', 'new']);
+  assert.equal(calls.length, 1);
+});
+
+test('a session another tab renewed is taken, and the old refresh token is never sent', async () => {
+  const storage = memory({ 'app.session': JSON.stringify(stale) });
+  const { client, calls } = makeClient({ storage });
+  storage.setItem('app.session', JSON.stringify({ ...live, access_token: 'other-tab', refresh_token: 'ref-2' }));
+  assert.equal(await client.accessToken(), 'other-tab');
+  assert.equal(calls.length, 0);
+});
+
+test('a refresh refused because another tab was faster keeps the session of that tab', async () => {
+  const storage = memory({ 'app.session': JSON.stringify(stale) });
+  const { client } = makeClient({
+    storage,
+    answer: () => {
+      storage.setItem('app.session', JSON.stringify({ ...live, access_token: 'other-tab', refresh_token: 'ref-2' }));
+      return reply(400, { error_code: 'refresh_token_already_used' });
+    },
+  });
+  assert.equal(await client.accessToken(), 'other-tab');
+});
+
+test('too many requests does not end the session', async () => {
+  const { client } = makeClient({ session: stale, answer: () => reply(429, { msg: 'slow down' }) });
+  await assert.rejects(client.accessToken(), { status: 429 });
+  assert.equal(client.user.id, 'u1');
 });

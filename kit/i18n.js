@@ -108,5 +108,5 @@ export function kitText(key, lang = getLang(), vars = {}, overrides = {}) {
   const base = override !== undefined && override !== null
     ? resolveLabel(override, lang)
     : KIT_STRINGS[lang]?.[key] ?? KIT_STRINGS.en[key] ?? key;
-  return base.replace(/\{(\w+)\}/g, (match, name) => (Object.hasOwn(vars ?? {}, name) ? String(vars[name]) : match));
+  return base.replace(/\{(\w+)\}/g, (match, name) => (Object.prototype.hasOwnProperty.call(vars ?? {}, name) ? String(vars[name]) : match));
 }

@@ -211,7 +211,7 @@ export function mergeDefaults(schema, stored) {
 
   const candidate = {};
   for (const field of fields) {
-    const value = Object.hasOwn(source, field.key) ? coerceValue(field, source[field.key]) : undefined;
+    const value = Object.prototype.hasOwnProperty.call(source, field.key) ? coerceValue(field, source[field.key]) : undefined;
     candidate[field.key] = value !== undefined ? value : field.default;
   }
 

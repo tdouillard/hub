@@ -2,6 +2,8 @@
    signed-in user over fetch: PostgREST (`rest`), Edge Functions (`functions`). Token refresh uses the app's OAuth client id.
    There is no password sign-in here: accounts live on the Hub. */
 
+import { browserStorage, withLock } from './storage.js';
+
 export const DEFAULT_STORAGE_KEY = 'hub-kit.session';
 const EXPIRY_SKEW_SECONDS = 60;
 
@@ -21,6 +23,9 @@ function errorOf(data, status) {
   return new ApiError(String(message), status, code);
 }
 
+/* The server refused the refresh token. Too many requests (429) or a timeout (408) say nothing about the session. */
+const refused = (e) => e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429;
+
 /* PostgREST picks the schema from Accept-Profile (reads) or Content-Profile (writes and RPC calls). */
 export function profileHeaders(method, schema) {
   if (!schema) return {};
@@ -34,7 +39,7 @@ export class SupabaseClient {
     schema = 'public',
     oauthClientId = '',
     storageKey = DEFAULT_STORAGE_KEY,
-    storage = globalThis.localStorage,
+    storage = browserStorage(),
     fetchFn = (...args) => globalThis.fetch(...args),
     now = Date.now,
   }) {
@@ -104,10 +109,25 @@ export class SupabaseClient {
     return this.user;
   }
 
-  /* Refreshes the access token with the refresh token and this app's client id. A refused refresh ends the session. */
-  async refresh() {
+  /* The session another tab renewed since this one read it, or null. A refresh token works once: a tab that sends an old
+     one makes the server end the whole session. */
+  #renewedElsewhere(sent) {
+    const stored = this.#readSession();
+    return stored?.refresh_token && stored.refresh_token !== sent && stored.user?.id === this.session?.user?.id ? stored : null;
+  }
+
+  /* Refreshes the access token with the refresh token and this app's client id. A refused refresh ends the session.
+     Calls made at the same time share one refresh, and the tabs of the browser take turns. */
+  refresh() {
+    this.refreshing ??= withLock(`${this.storageKey}.refresh`, () => this.#refreshOnce()).finally(() => { this.refreshing = null; });
+    return this.refreshing;
+  }
+
+  async #refreshOnce() {
     const refreshToken = this.session?.refresh_token;
     if (!refreshToken) throw new ApiError('Session expired', 401, 'session_expired');
+    const newer = this.#renewedElsewhere(refreshToken);
+    if (newer) { this.#writeSession(newer); return; }
     const previous = this.session;
     try {
       const data = await this.#call('/auth/v1/oauth/token', {
@@ -116,7 +136,9 @@ export class SupabaseClient {
       });
       this.#storeTokens({ user: previous.user, ...data });
     } catch (e) {
-      if (e.status >= 400 && e.status < 500) this.#writeSession(null);
+      const renewed = this.#renewedElsewhere(refreshToken);
+      if (renewed) { this.#writeSession(renewed); return; }
+      if (refused(e)) this.#writeSession(null);
       throw e;
     }
   }
@@ -164,7 +186,7 @@ export class SupabaseClient {
   async signOut() {
     const token = this.session?.access_token;
     this.#writeSession(null);
-    if (token) await this.#call('/auth/v1/logout', { method: 'POST', token }).catch(() => {});
+    if (token) await this.#call('/auth/v1/logout?scope=local', { method: 'POST', token }).catch(() => {});
   }
 
   /* Drops the local session without calling the server. */

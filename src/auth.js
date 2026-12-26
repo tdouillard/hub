@@ -1,4 +1,5 @@
 import { decodeJwtPayload } from './appAccess.js';
+import { browserStorage, withLock } from '../kit/storage.js';
 
 /* Supabase client for the hub: GoTrue (sign-in, MFA, sign-out, OAuth consent) and PostgREST/Storage calls over fetch.
    Same refresh and 401-retry logic as the apps' own Supabase clients, with its own storage key
@@ -52,6 +53,9 @@ function errorOf(data, status) {
   return new ApiError(String(message), status, code);
 }
 
+/* The server refused the refresh token. Too many requests (429) or a timeout (408) say nothing about the session. */
+const refused = (e) => e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429;
+
 /* PostgREST picks the schema from Accept-Profile (reads) or Content-Profile (writes and RPC calls). */
 export function profileHeaders(method, schema) {
   if (!schema) return {};
@@ -59,7 +63,7 @@ export function profileHeaders(method, schema) {
 }
 
 export class HubAuth {
-  constructor({ url, key, storage = globalThis.localStorage, fetchFn = (...a) => globalThis.fetch(...a), now = Date.now, schema = 'public' }) {
+  constructor({ url, key, storage = browserStorage(), fetchFn = (...a) => globalThis.fetch(...a), now = Date.now, schema = 'public' }) {
     Object.assign(this, { url: url.replace(/\/$/, ''), key, storage, fetchFn, now, schema });
     this.session = this.#readSession();
   }
@@ -126,7 +130,7 @@ export class HubAuth {
   async signOut() {
     const token = this.session?.access_token;
     this.#writeSession(null);
-    if (token) await this.#call('/auth/v1/logout', { method: 'POST', token }).catch(() => {});
+    if (token) await this.#call('/auth/v1/logout?scope=local', { method: 'POST', token }).catch(() => {});
   }
 
   /* Ends the user's sessions on every app (scope=global). The local session is cleared even when the call fails;
@@ -145,14 +149,31 @@ export class HubAuth {
     this.#writeSession(null);
   }
 
-  async refresh() {
+  /* The session another tab renewed since this one read it, or null. A refresh token works once: a tab that sends an old
+     one makes the server end the whole session. */
+  #renewedElsewhere(sent) {
+    const stored = this.#readSession();
+    return stored?.refresh_token && stored.refresh_token !== sent && stored.user?.id === this.session?.user?.id ? stored : null;
+  }
+
+  /* Renews the session. Calls made at the same time share one refresh, and the tabs of the browser take turns. */
+  refresh() {
+    this.refreshing ??= withLock(`${SESSION_KEY}.refresh`, () => this.#refreshOnce()).finally(() => { this.refreshing = null; });
+    return this.refreshing;
+  }
+
+  async #refreshOnce() {
     const refreshToken = this.session?.refresh_token;
     if (!refreshToken) throw new ApiError('session expired', 401, 'session_expired');
+    const newer = this.#renewedElsewhere(refreshToken);
+    if (newer) { this.#writeSession(newer); return; }
     try {
       this.#storeTokens(await this.#call('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: refreshToken } }));
     } catch (e) {
+      const renewed = this.#renewedElsewhere(refreshToken);
+      if (renewed) { this.#writeSession(renewed); return; }
       // The server refused the refresh token (revoked, reused, expired): the session is over.
-      if (e.status >= 400 && e.status < 500) this.#writeSession(null);
+      if (refused(e)) this.#writeSession(null);
       throw e;
     }
   }
