@@ -1,6 +1,6 @@
 {
   "name": "hub",
-  "version": "1.0.0",
+  "version": "1.8.2",
   "private": true,
   "type": "module",
   "description": "Hub: sign-in, single sign-on for the apps (OAuth consent page) and the app launcher. Static, GitHub Pages.",

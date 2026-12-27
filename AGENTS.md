@@ -19,6 +19,7 @@
 - Default branch is `dev` (here and in every app and project): branch from `dev`, open PRs into `dev`. There is no `main`.
 - Conventional Commits with a scope, e.g. `feat(hub): …`, `fix(kit): …`. One topic per PR.
 - Text shown to users goes through i18n in en, fr and de.
+- Every change users can notice adds a version at the top of `CHANGELOG.md` in the same commit or PR (feature = minor, fix = patch; docs, CI and internal changes need none) and sets it in `package.json` and `package-lock.json`.
 - No new dependency without a reason in the PR.
 
 ## Don't
