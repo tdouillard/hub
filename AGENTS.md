@@ -12,6 +12,7 @@
 - `src/` pages' code, `kit/` the client library the apps import (released as `kit-vX.Y.Z` tags), `styles/`, `vendor/` (generated).
 - `apps.json` is the only place that names an app or a project (`tests/unit/no-app-names.test.js` enforces it).
 - `scripts/sync-projects/` daily projects sync, `scripts/shared-deps/` shared-dependency updates, `scripts/test-badges/` + `.github/actions/test-badges/` the tests and coverage badges every repo uses.
+- `scripts/changelog/` + `.github/actions/changelog/`: the changelog check every repo uses (rules in the README).
 - `docs/readme-template.md`: the README / AGENTS.md structure for every repo listed on the Hub.
 
 ## Conventions
@@ -23,7 +24,7 @@
 ## Don't
 - Don't put secrets in `config.js` (public values only) or anywhere in the repo.
 - Don't edit `vendor/` by hand.
-- Don't rename `dev` or the shared workflows' paths: other repos call `tdouillard/hub/.github/workflows/…@dev` and `tdouillard/hub/.github/actions/test-badges@dev`.
+- Don't rename `dev` or the shared workflows' paths: other repos call `tdouillard/hub/.github/workflows/…@dev` and `tdouillard/hub/.github/actions/{test-badges,changelog}@dev`.
 - Don't change the Hub badge format without updating `HUB_LINK_RE` in `scripts/sync-projects/lib.js`: the sync removes projects whose badge it no longer recognises.
 
 ## Verification

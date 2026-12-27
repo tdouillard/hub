@@ -57,6 +57,20 @@ Reporters: vitest `--reporter=default --reporter=junit --outputFile.junit=junit.
 
 The badges show the last run on the default branch, a few minutes late (raw.githubusercontent and shields.io caches). Until the first run they show "invalid" or "inaccessible".
 
+## Changelog and versions
+
+Every repo has a `CHANGELOG.md`: one version per change that users can notice, newest first, `## x.y.z - YYYY-MM-DD` with a `### Minor Changes` (feature) or `### Patch Changes` (fix) list. Documentation, CI and internal changes have no version. The version at the top is the one in `package.json`; a repo without `package.json` has it in the changelog only.
+
+`.github/actions/changelog` checks it in CI, right after the checkout. On a pull request titled `feat` or `fix` it also asks for a new version; the `no-version` label skips that (the label counts from the next push):
+
+```yaml
+      - uses: tdouillard/hub/.github/actions/changelog@dev
+        with:
+          files: package.json package-lock.json   # the default; missing files are skipped
+```
+
+Locally, from a repo's folder: `node ../hub/scripts/changelog/cli.js`.
+
 ## The registry: `apps.json`
 
 `apps.json` is the only place that names an app or a project (`tests/unit/no-app-names.test.js` enforces it).

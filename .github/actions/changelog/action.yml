@@ -1,0 +1,33 @@
+name: changelog
+description: >
+  Checks CHANGELOG.md: format, order, and the version at the top against the package files.
+  On a pull request titled feat or fix, also asks for a new version, unless it has the `no-version` label.
+  Needs actions/checkout before it. No secret.
+
+inputs:
+  files:
+    description: JSON files whose version must be the one at the top of the changelog (missing files are skipped).
+    default: package.json package-lock.json
+
+runs:
+  using: composite
+  steps:
+    - name: Read the changelog of the base branch
+      if: github.event_name == 'pull_request'
+      shell: bash
+      run: |
+        # Through the API: works with any checkout depth and with persist-credentials: false.
+        # No changelog on the base branch yet: nothing to compare with.
+        gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/CHANGELOG.md?ref=$BASE" > "$RUNNER_TEMP/base-changelog.md" \
+          || { echo 'No changelog read from the base branch: the new version is not checked.'; rm -f "$RUNNER_TEMP/base-changelog.md"; }
+      env:
+        BASE: ${{ github.base_ref }}
+        GH_TOKEN: ${{ github.token }}
+
+    - name: Check the changelog
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/../../../scripts/changelog/cli.js" --files "$FILES" --base "$RUNNER_TEMP/base-changelog.md"
+      env:
+        FILES: ${{ inputs.files }}
+        PR_TITLE: ${{ github.event.pull_request.title }}
+        PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
