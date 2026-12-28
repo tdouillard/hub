@@ -71,6 +71,8 @@ Every repo has a `CHANGELOG.md`: one version per change that users can notice, n
 
 Locally, from a repo's folder: `node ../hub/scripts/changelog/cli.js`.
 
+An app that shows its version shows it with `<hub-changelog>` from the kit: the version line opens a "What's new" panel that reads the app's `CHANGELOG.md`. New apps start with it. How to add it, with or without a bundler, is in the [kit's README](kit/README.md#the-changelog-panel-elementschangelogjs). An app that does not use the kit copies `kit/changelog.js` and `kit/elements/changelog.{js,css}` into `vendor/hub-kit/`, keeping the folders, and copies them again at each kit release: the automatic update does not reach copies.
+
 ## The registry: `apps.json`
 
 `apps.json` is the only place that names an app or a project (`tests/unit/no-app-names.test.js` enforces it).
