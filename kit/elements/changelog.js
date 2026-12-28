@@ -23,7 +23,7 @@
    English and the translation, so the English never shows first.
 
    Only ../changelog.js is imported, so an app without the kit copies this file, changelog.js and changelog.css. */
-import { changelogSections, compareVersions, parseChangelog, translatedSections, versionNumbers } from '../changelog.js';
+import { compareVersions, parseChangelog, translatedSections, versionNumbers } from '../changelog.js';
 
 const Base = globalThis.HTMLElement ?? class {};
 

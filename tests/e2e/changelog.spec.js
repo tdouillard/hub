@@ -454,6 +454,64 @@ test('a failed English load shows the message and Retry, and Retry loads the tra
   expect(requests.fr).toBe(1);
 });
 
+/* ----- a source changed while a load is in flight ----- */
+
+const NEW_EN = '## 9.0.0 - 2026-04-01\n\n### Major Changes\n\n- The new source.\n';
+const NEW_FR = '## 9.0.0 - 2026-04-01\n\n### Major Changes\n\n- La nouvelle source.\n';
+
+/* Answers the requests for one source (the query `search`, e.g. ?v=old) with their own bodies, by language; `delay` in ms.
+   A language without an answer goes to the handler before (openFixture's). */
+async function answerSource(page, search, answers) {
+  await page.route((url) => url.pathname.startsWith('/changelog-fixture/CHANGELOG') && url.search === search, async (route) => {
+    const lang = /\.([a-z]{2})\.md$/.exec(new URL(route.request().url()).pathname)?.[1] ?? 'en';
+    const answer = answers[lang];
+    if (!answer) return route.fallback();
+    if (answer.delay) await new Promise((resolve) => setTimeout(resolve, answer.delay));
+    return route.fulfill({ status: 200, contentType: 'text/markdown; charset=utf-8', body: answer.body });
+  });
+}
+
+const settle = (page) => page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+
+test('a slow English answer for the old src is never shown after src changes while the panel is open', async ({ page }) => {
+  await openFixture(page);
+  await answerSource(page, '?v=old', { en: { body: MARKDOWN, delay: 800 } });
+  await answerSource(page, '?v=new', { en: { body: NEW_EN } });
+  const oldAnswered = page.waitForResponse((response) => response.url().endsWith('/changelog-fixture/CHANGELOG.md?v=old'));
+  await page.locator('#cl').evaluate((el) => el.setAttribute('src', '/changelog-fixture/CHANGELOG.md?v=old'));
+  await page.click(LINE);
+  await expect(page.getByRole('status')).toHaveText('Loading…');
+  await page.locator('#cl').evaluate((el) => el.setAttribute('src', '/changelog-fixture/CHANGELOG.md?v=new'));
+  await expect(page.locator('.hub-changelog-version')).toHaveCount(1);
+  expect(await versionHeadings(page)).toEqual(['Version 9.0.0 Apr 1, 2026']);
+  await oldAnswered;
+  await settle(page);
+  expect(await versionHeadings(page)).toEqual(['Version 9.0.0 Apr 1, 2026']);
+  await page.keyboard.press('Escape');
+  await page.click(LINE);
+  expect(await versionHeadings(page)).toEqual(['Version 9.0.0 Apr 1, 2026']);
+});
+
+test('a slow French answer for the old src is never shown after src changes; the new source is translated', async ({ page }) => {
+  await openFixture(page, { attrs: { langs: 'fr', lang: 'fr' } });
+  await answerSource(page, '?v=old', { en: { body: MARKDOWN }, fr: { body: FRENCH, delay: 800 } });
+  await answerSource(page, '?v=new', { en: { body: NEW_EN }, fr: { body: NEW_FR } });
+  const oldAnswered = page.waitForResponse((response) => response.url().endsWith('/changelog-fixture/CHANGELOG.fr.md?v=old'));
+  await page.locator('#cl').evaluate((el) => el.setAttribute('src', '/changelog-fixture/CHANGELOG.md?v=old'));
+  await page.click(LINE);
+  await expect(page.getByRole('status')).toHaveText('Chargement…');
+  await page.locator('#cl').evaluate((el) => el.setAttribute('src', '/changelog-fixture/CHANGELOG.md?v=new'));
+  await expect(page.locator('.hub-changelog-version')).toHaveCount(1);
+  await expect(page.locator('.hub-changelog-items li')).toHaveText('La nouvelle source.');
+  await expect(page.locator('.hub-changelog-items').first()).toHaveAttribute('lang', 'fr');
+  await oldAnswered;
+  await settle(page);
+  await expect(page.locator('.hub-changelog-version')).toHaveCount(1);
+  await expect(page.locator('.hub-changelog-items li')).toHaveText('La nouvelle source.');
+  expect(await page.locator('.hub-changelog-items').first().getAttribute('lang')).toBe('fr');
+  expect(await page.locator('.hub-changelog-body').textContent()).not.toContain('Recherche');
+});
+
 test('the translation keeps the query of src', async ({ page }) => {
   const requests = await openFixture(page, { attrs: { langs: 'fr', lang: 'fr' }, tr: { fr: { body: FRENCH } } });
   await page.locator('#cl').evaluate((el) => el.setAttribute('src', '/changelog-fixture/CHANGELOG.md?v=2'));
