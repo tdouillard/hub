@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>What's new fixture</title>
+  <link rel="stylesheet" href="/vendor/pebble/tokens.css">
+  <link rel="stylesheet" href="/kit/elements/changelog.css">
+</head>
+<body>
+  <main><button id="page-button" type="button">Page button</button></main>
+  <hub-changelog id="cl" version="0.7.0" app-id="demo-app" src="/changelog-fixture/CHANGELOG.md"></hub-changelog>
+  <script type="module">
+    import { HubChangelog } from '/kit/elements/changelog.js';
+    customElements.define('hub-changelog', HubChangelog);
+    // A page handler of the app: it must not see the keys the panel takes (Escape, Tab) while the panel is open.
+    window.pageKeys = [];
+    document.addEventListener('keydown', (event) => window.pageKeys.push(event.key));
+  </script>
+</body>
+</html>

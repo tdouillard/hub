@@ -1,0 +1,213 @@
+/* Styles of <hub-changelog> (kit/elements/changelog.js): the version line and the "What's new" panel. Link this file from the
+   app's page. Works in Safari 14: no :has(), no nesting, no inset shorthand, no flex gap, no dvh without a vh line before it.
+
+   Colours: a game sets any of these on an ancestor (on <html> or <body> to reach the panel, which is appended to <body>):
+     --hcl-bg  --hcl-text  --hcl-mute  --hcl-accent  --hcl-on-accent  --hcl-line  --hcl-radius  --hcl-font
+   Without them, the Pebble token (--pb-*) is used, then the value written here. */
+
+hub-changelog { display: block; text-align: center; }
+
+/* The line in the page: small, muted, at least 28px high to click. */
+.hub-changelog-line {
+  display: inline-block;
+  min-height: 28px;
+  margin: 0;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--hcl-mute, var(--pb-mute, #525d6b));
+  font-family: var(--hcl-font, var(--pb-font, system-ui, sans-serif));
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.hub-changelog-line:hover { color: var(--hcl-text, var(--pb-text, #26303c)); text-decoration: underline; }
+.hub-changelog-line:focus { outline: 2px solid var(--hcl-accent, var(--pb-accent, #3554d6)); outline-offset: 2px; }
+.hub-changelog-line:focus:not(:focus-visible) { outline: none; }
+
+/* The dot of a version the reader has not seen. Its text is for screen readers only. */
+.hub-changelog-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--hcl-accent, var(--pb-accent, #3554d6));
+  vertical-align: middle;
+}
+.hub-changelog-dot[hidden] { display: none; }
+
+.hub-changelog-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The page behind the panel does not scroll while it is open (a class on <html>, not an inline style). */
+html.hub-changelog-open { overflow: hidden; }
+
+/* The backdrop covers the page. On a phone the panel is a sheet from the bottom; wider, a centred dialog. */
+.hub-changelog-backdrop {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  background: var(--pb-overlay, rgba(17, 20, 24, 0.4));
+  text-align: left;
+}
+
+.hub-changelog-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 560px;
+  max-height: 85vh;
+  max-height: 85dvh;
+  background: var(--hcl-bg, var(--pb-bg, #e4e9f0));
+  color: var(--hcl-text, var(--pb-text, #26303c));
+  border-radius: var(--hcl-radius, 16px);
+  box-shadow: 0 10px 40px rgba(38, 48, 60, 0.22);
+  font-family: var(--hcl-font, var(--pb-font, system-ui, sans-serif));
+  font-size: 15px;
+  line-height: 1.5;
+  animation: hub-changelog-in 180ms ease-out;
+}
+
+.hub-changelog-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 16px 12px 8px 20px;
+}
+.hub-changelog-title {
+  flex: 1 1 auto;
+  margin: 0;
+  font-family: var(--pb-font-display, var(--hcl-font, system-ui, sans-serif));
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 28px;
+}
+.hub-changelog-close {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  margin: 0 0 0 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--hcl-text, var(--pb-text, #26303c));
+  font-size: 24px;
+  line-height: 36px;
+  cursor: pointer;
+}
+.hub-changelog-close:hover { background: var(--hcl-line, var(--pb-line, rgba(110, 124, 146, 0.22))); }
+.hub-changelog-close:focus,
+.hub-changelog-btn:focus { outline: 2px solid var(--hcl-accent, var(--pb-accent, #3554d6)); outline-offset: 2px; }
+.hub-changelog-close:focus:not(:focus-visible),
+.hub-changelog-btn:focus:not(:focus-visible) { outline: none; }
+
+/* The list scrolls; the panel keeps its header in view. */
+.hub-changelog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px 20px 20px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.hub-changelog-version { padding: 12px 0; border-top: 1px solid var(--hcl-line, var(--pb-line, rgba(110, 124, 146, 0.22))); }
+.hub-changelog-version:first-child { border-top: 0; }
+.hub-changelog-heading {
+  margin: 0 0 4px;
+  font-family: var(--pb-font-display, var(--hcl-font, system-ui, sans-serif));
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 24px;
+}
+/* A heading takes the focus when a list grows: no ring, the reader hears the version. */
+.hub-changelog-heading:focus { outline: none; }
+.hub-changelog-date {
+  margin-left: 6px;
+  color: var(--hcl-mute, var(--pb-mute, #525d6b));
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* "New" and "Fixed": small labels. New is the accent with its text colour (over 4.5:1 in both themes); Fixed is an outline in the
+   muted text colour (about 5.5:1 on the light panel, 6:1 on the dark one). */
+.hub-changelog-tag {
+  display: inline-block;
+  margin: 8px 0 2px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+.hub-changelog-tag--new {
+  background: var(--hcl-accent, var(--pb-accent, #3554d6));
+  color: var(--hcl-on-accent, var(--pb-on-accent, #ffffff));
+}
+.hub-changelog-tag--fixed {
+  border: 1px solid var(--hcl-mute, var(--pb-mute, #525d6b));
+  color: var(--hcl-mute, var(--pb-mute, #525d6b));
+}
+.hub-changelog-items { margin: 0 0 0 18px; padding: 0; font-size: 14px; }
+.hub-changelog-items li { margin: 2px 0; }
+
+.hub-changelog-message { margin: 16px 0; color: var(--hcl-mute, var(--pb-mute, #525d6b)); }
+.hub-changelog-btn {
+  min-height: 36px;
+  margin: 12px 0 4px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--hcl-accent, var(--pb-accent, #3554d6));
+  color: var(--hcl-on-accent, var(--pb-on-accent, #ffffff));
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@keyframes hub-changelog-in {
+  from { opacity: 0; transform: scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes hub-changelog-up {
+  from { transform: translateY(40px); }
+  to { transform: none; }
+}
+
+/* A phone: the sheet sits on the bottom edge, full width, rounded at the top. */
+@media (max-width: 640px) {
+  .hub-changelog-backdrop { align-items: flex-end; padding: 0; }
+  .hub-changelog-panel {
+    max-width: none;
+    border-radius: var(--hcl-radius, 16px) var(--hcl-radius, 16px) 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: hub-changelog-up 200ms ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-changelog-panel { animation: none; }
+}

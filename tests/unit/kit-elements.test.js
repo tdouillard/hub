@@ -7,6 +7,9 @@ import { DEFAULT_LABELS as MENU_LABELS, initialsOf, labelsWithDefaults } from '.
 import { DEFAULT_LABELS as ACCESS_LABELS, labelsWithDefaults as accessLabelsWithDefaults } from '../../kit/elements/no-access.js';
 import { HubAppHeader } from '../../kit/elements/app-header.js';
 import { HubSettings, fieldInputId, navItems, sectionDomId } from '../../kit/elements/settings.js';
+import {
+  HubChangelog, TEXTS as CHANGELOG_TEXTS, dateLabel, hasUnseen, langOf, markSeen, seenKey, textsFor, versionText, versionsOf,
+} from '../../kit/elements/changelog.js';
 
 /* jsdom is not a dependency of the hub, so the components are tested through their pure helpers. The modules themselves
    must still import cleanly without a DOM (the kit index is imported by Node-side code too). */
@@ -62,8 +65,9 @@ test('defineHubElements does nothing and reports false outside a browser', () =>
   assert.equal(defineHubElements(), false);
 });
 
-test('the element registry names the four components of the kit', () => {
-  assert.deepEqual(Object.keys(ELEMENTS).sort(), ['hub-app-header', 'hub-no-access', 'hub-profile-menu', 'hub-settings']);
+test('the element registry names the five components of the kit', () => {
+  assert.deepEqual(Object.keys(ELEMENTS).sort(), ['hub-app-header', 'hub-changelog', 'hub-no-access', 'hub-profile-menu', 'hub-settings']);
+  assert.equal(ELEMENTS['hub-changelog'], HubChangelog);
   assert.equal(ELEMENTS['hub-app-header'], HubAppHeader);
   assert.equal(ELEMENTS['hub-settings'], HubSettings);
 });
@@ -145,4 +149,99 @@ test('the kit index exports the API the apps depend on', () => {
   ];
   for (const name of names) assert.notEqual(kit[name], undefined, name);
   assert.equal(typeof kit.SupabaseClient, 'function');
+});
+
+/* ----- <hub-changelog>: the pure helpers (the DOM part is tested in the e2e suite) ----- */
+
+/* A storage that keeps values in a Map, as localStorage does for strings. */
+function fakeStorage(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return {
+    map,
+    getItem: (key) => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => map.set(key, String(value)),
+  };
+}
+
+test('the changelog texts exist in en, fr and de with the same keys', () => {
+  const keys = Object.keys(CHANGELOG_TEXTS.en).sort();
+  assert.deepEqual(Object.keys(CHANGELOG_TEXTS.fr).sort(), keys);
+  assert.deepEqual(Object.keys(CHANGELOG_TEXTS.de).sort(), keys);
+  assert.equal(CHANGELOG_TEXTS.fr.failed, 'La liste n’a pas pu être chargée.');
+  assert.equal(CHANGELOG_TEXTS.de.showOlder, 'Ältere Versionen anzeigen');
+});
+
+test('textsFor picks the language by its first two letters, English for an unknown one, and takes the overrides', () => {
+  assert.equal(textsFor('fr-CA', {}).whatsNew, 'Nouveautés');
+  assert.equal(textsFor('DE', {}).close, 'Schließen');
+  assert.equal(textsFor('es', {}).whatsNew, "What's new");
+  const labels = textsFor('fr', { whatsNew: 'Quoi de neuf', retry: 42, close: null });
+  assert.equal(labels.whatsNew, 'Quoi de neuf');
+  assert.equal(labels.retry, 'Réessayer', 'values that are not strings are ignored');
+  assert.equal(labels.close, 'Fermer');
+});
+
+test('langOf takes the element lang, then the page lang, then English', () => {
+  assert.equal(langOf('de', 'fr'), 'de');
+  assert.equal(langOf('', 'fr'), 'fr');
+  assert.equal(langOf(null, ''), 'en');
+});
+
+test('versionText puts the version in as it is, even with $ in it', () => {
+  assert.equal(versionText('Version {version}', '0.20.0'), 'Version 0.20.0');
+  assert.equal(versionText('Version {version}', '$&'), 'Version $&');
+});
+
+test('dateLabel gives the date in the page language, from the UTC day', () => {
+  assert.equal(dateLabel('2026-12-28', 'en'), 'Dec 28, 2026');
+  assert.equal(dateLabel('2026-12-28', 'fr'), '28 déc. 2026');
+  assert.equal(dateLabel('2026-01-02', 'de'), '2. Jan. 2026');
+  assert.equal(dateLabel('2026-12-28', 'not a language!'), 'Dec 28, 2026', 'an invalid tag falls back to English');
+  assert.equal(dateLabel('soon', 'en'), 'soon');
+});
+
+test('the seen memory is one key per app', () => {
+  assert.equal(seenKey('demo-app'), 'hub.changelog.demo-app');
+});
+
+test('a new visitor gets no dot, and the current version is stored at once', () => {
+  const storage = fakeStorage();
+  assert.equal(hasUnseen(storage, 'demo-app', '0.20.0'), false);
+  assert.equal(storage.map.get('hub.changelog.demo-app'), '0.20.0');
+});
+
+test('a stored version older than the current one shows the dot; the same or a newer one does not', () => {
+  const older = fakeStorage({ 'hub.changelog.demo-app': '0.9.0' });
+  assert.equal(hasUnseen(older, 'demo-app', '0.10.0'), true, 'numbers, not text');
+  assert.equal(hasUnseen(fakeStorage({ 'hub.changelog.demo-app': '0.20.0' }), 'demo-app', '0.20.0'), false);
+  assert.equal(hasUnseen(fakeStorage({ 'hub.changelog.demo-app': '0.21.0' }), 'demo-app', '0.20.0'), false);
+});
+
+test('a stored value that is not a version is replaced by the current one, without a dot', () => {
+  const storage = fakeStorage({ 'hub.changelog.demo-app': 'banana' });
+  assert.equal(hasUnseen(storage, 'demo-app', '0.20.0'), false);
+  assert.equal(storage.map.get('hub.changelog.demo-app'), '0.20.0');
+});
+
+test('no dot without storage, without an app id or without a version; storage that throws gives no dot', () => {
+  assert.equal(hasUnseen(null, 'demo-app', '0.20.0'), false);
+  assert.equal(hasUnseen(fakeStorage({ 'hub.changelog.demo-app': '0.1.0' }), '', '0.20.0'), false);
+  assert.equal(hasUnseen(fakeStorage({ 'hub.changelog.demo-app': '0.1.0' }), 'demo-app', ''), false);
+  const broken = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
+  assert.equal(hasUnseen(broken, 'demo-app', '0.20.0'), false);
+  assert.doesNotThrow(() => markSeen(broken, 'demo-app', '0.20.0'));
+});
+
+test('markSeen stores the version, but never replaces a newer one', () => {
+  const storage = fakeStorage({ 'hub.changelog.demo-app': '0.19.0' });
+  markSeen(storage, 'demo-app', '0.20.0');
+  assert.equal(storage.map.get('hub.changelog.demo-app'), '0.20.0');
+  markSeen(storage, 'demo-app', '0.18.0');
+  assert.equal(storage.map.get('hub.changelog.demo-app'), '0.20.0');
+});
+
+test('versionsOf keeps the entries with a valid heading, newest first', () => {
+  const markdown = '# Changelog\n\n## 0.2.0 - 2026-02-01\n\n### Minor Changes\n\n- New.\n\n## soon\n\nNo.\n\n## 0.1.0 - 2026-01-01\n';
+  assert.deepEqual(versionsOf(markdown).map((entry) => entry.version), ['0.2.0', '0.1.0']);
+  assert.deepEqual(versionsOf(''), []);
 });

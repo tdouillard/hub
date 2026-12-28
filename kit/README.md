@@ -111,7 +111,7 @@ onPrefsChange(() => applyTheme());
 
 ### Web Components (`elements/`)
 
-`defineHubElements()` registers the four elements below. Safe to call twice; returns `false` outside a browser.
+`defineHubElements()` registers the five elements below. Safe to call twice; returns `false` outside a browser.
 
 - `<hub-profile-menu>`: the avatar button and its menu (Pebble classes `pb-menu-wrap`, `pb-menu`, `pb-btn`, `pb-seg`). Shows who is
   signed in, an *Open Hub* link, a language select (en, fr, de), a theme switch (light, dark), an *Account* link to `accountUrl()`,
@@ -127,6 +127,7 @@ onPrefsChange(() => applyTheme());
 - `<hub-no-access>`: the card for a user without access. Attributes `hub-url` (default the Hub) and `app-name` (put in place of
   `{app}`). Property `labels`: `{ title, text, back, app }`.
 - `<hub-settings>`: the settings page (see *The settings page* below).
+- `<hub-changelog>`: the version line and the "What's new" panel (see *The changelog panel* below).
 
 The elements use Pebble's class names. The app must load Pebble's CSS itself (from the shared style package, copied with its
 own vendor script), including `settings.css` and `appbar.css`.
@@ -199,6 +200,64 @@ settings.config = {
 - A `store` of `'account'` keeps the values in the user's account metadata (`user_metadata.apps.<appId>`), so it needs the
   `client` property (the app's `SupabaseClient`). `loadAppSettings(config, { client })` does the same for code outside the element.
 - An invalid config is logged, and the page shows the error message in place of the settings.
+
+### The changelog panel (`elements/changelog.js`)
+
+A line "Version 0.20.0 · What's new" where an app shows its version. Clicking it opens a panel with the app's `CHANGELOG.md`.
+A dot marks a version this person has not seen. The changelog is read with the rules of the CI check: `parseChangelog`,
+`compareVersions` and `changelogSections` (in `changelog.js`).
+
+```html
+<link rel="stylesheet" href="vendor/hub-kit/elements/changelog.css">
+<hub-changelog version="0.20.0" app-id="my-app" src="CHANGELOG.md"></hub-changelog>
+```
+
+With a bundler, the changelog is imported as text instead of fetched:
+
+```js
+import { defineHubElements } from 'hub/kit';
+defineHubElements();
+document.querySelector('hub-changelog').load = () => import('../CHANGELOG.md?raw').then((m) => m.default);
+```
+
+- Attributes: `version` (shown), `app-id` (the key of the "seen" memory, `localStorage` `hub.changelog.<app-id>`; without it no
+  dot is shown), `src` (the URL of the changelog, fetched the first time the panel opens), `lang` (else `<html lang>`, else
+  `en`). A change of an attribute updates the line.
+- Properties: `load` (an async function returning the Markdown; it wins over `src`), `labels` (overrides of the texts, by key:
+  `version`, `whatsNew`, `new`, `fixed`, `showOlder`, `close`, `loading`, `failed`, `retry`, `dot`), `storage` (tests).
+  Methods: `open()`, `close()`.
+- The texts are built in for en, fr and de; another language takes `labels`. The entries stay in English (`lang="en"` on them).
+- Nothing is loaded until the panel opens. A failed load shows a message and Retry. A loaded changelog is kept in memory.
+- The panel shows 5 versions; "Show older versions" shows the rest and moves the focus to the first one it shows. Each version
+  has its number and its date in the page's language.
+- The seen memory: no stored value (a new visitor) stores the current version and shows no dot; an older stored version shows
+  the dot; opening the panel stores the version and removes the dot. Storage that throws gives no dot.
+- While open, the panel is appended to `<body>` and removed when it closes, so a popover menu that hides the line does not
+  hide it. Removing the element closes the panel; hiding it keeps the panel open.
+- Accessibility: `role="dialog"`, `aria-modal`, labelled by its title. The focus goes to the close button; Tab and Shift+Tab
+  stay inside; Escape and a click on the backdrop close it (Escape does not reach the page); the focus returns to the line.
+  `prefers-reduced-motion` removes the animation. Up to 640px wide the panel is a sheet from the bottom, wider a centred
+  dialog. The page behind does not scroll (a class on `<html>`: `hub-changelog-open`).
+- All text is set with `textContent`. The element sets no inline style and injects no style sheet: the app links `changelog.css`.
+- Events, bubbling from the element: `hub-changelog-open`, `hub-changelog-close`.
+
+The colours are CSS variables, set on `<html>` or `<body>` (the panel lives in `<body>`). Without them the Pebble token is used
+(`--pb-*`), then a built-in colour, so the panel also works in a game without Pebble.
+
+| Variable | Used for | Pebble token |
+| --- | --- | --- |
+| `--hcl-bg` | the panel | `--pb-bg` |
+| `--hcl-text` | the text | `--pb-text` |
+| `--hcl-mute` | the line, the dates, the "Fixed" label | `--pb-mute` |
+| `--hcl-accent` | the dot, the "New" label, the buttons, the focus ring | `--pb-accent` |
+| `--hcl-on-accent` | the text on the accent | `--pb-on-accent` |
+| `--hcl-line` | the dividers, the close button on hover | `--pb-line` |
+| `--hcl-radius` | the corners of the panel (16px by default) | none |
+| `--hcl-font` | the font of the texts | `--pb-font` |
+
+A project that does not copy the whole kit copies these three files and nothing else: `kit/changelog.js`,
+`kit/elements/changelog.js` and `kit/elements/changelog.css`. The CI check (`scripts/changelog/lib.js`) reads the same parser, so
+a change of the format changes both at once.
 
 ## The callback page
 

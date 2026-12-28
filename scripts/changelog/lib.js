@@ -1,26 +1,9 @@
 /* Changelog rules shared by every repo (pure, no file access): "## x.y.z - YYYY-MM-DD", newest first, with a
-   "### Major|Minor|Patch Changes" list that matches the bump. */
-const HEADING = /^(\d+)\.(\d+)\.(\d+) - (\d{4}-\d{2}-\d{2})$/;
+   "### Major|Minor|Patch Changes" list that matches the bump. The parser lives in kit/changelog.js, shared with the kit's
+   "What's new" panel; it is re-exported here so the CI scripts keep their import. */
+import { compareVersions, parseChangelog } from '../../kit/changelog.js';
 
-export function parseChangelog(text) {
-  return String(text).replace(/\r\n/g, '\n').split(/^## /m).slice(1).map((part) => {
-    const [heading, ...body] = part.split('\n');
-    const match = HEADING.exec(heading.trim());
-    return {
-      heading: heading.trim(),
-      version: match ? match.slice(1, 4).join('.') : null,
-      numbers: match ? match.slice(1, 4).map(Number) : null,
-      date: match ? match[4] : null,
-      body: body.join('\n'),
-    };
-  });
-}
-
-/** > 0 when a is newer than b ([major, minor, patch]). */
-export function compareVersions(a, b) {
-  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i];
-  return 0;
-}
+export { compareVersions, parseChangelog };
 
 /** The problems of a changelog, as messages. versions: { "<file>": "x.y.z" }, each must be the version at the top. */
 export function checkChangelog(text, versions = {}) {
