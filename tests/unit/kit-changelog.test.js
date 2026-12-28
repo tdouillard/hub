@@ -1,16 +1,56 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changelogSections, compareVersions, parseChangelog, versionNumbers } from '../../kit/changelog.js';
+import { changelogSections, compareVersions, parseChangelog, translatedSections, versionNumbers } from '../../kit/changelog.js';
 import * as lib from '../../scripts/changelog/lib.js';
 import * as kit from '../../kit/index.js';
 
 const entry = (body, heading = '1.2.0 - 2026-01-02') => parseChangelog(`## ${heading}\n\n${body}`)[0];
 
-test('the CI check and the kit share one parser and one comparison', () => {
+test('the CI check and the kit share one parser, one comparison and one reading of the lists', () => {
   assert.equal(lib.parseChangelog, parseChangelog);
   assert.equal(lib.compareVersions, compareVersions);
+  assert.equal(lib.changelogSections, changelogSections);
   assert.equal(kit.parseChangelog, parseChangelog);
   assert.equal(kit.changelogSections, changelogSections);
+  assert.equal(kit.translatedSections, translatedSections);
+});
+
+test('translatedSections takes the translated items of a section with the same number of items', () => {
+  const english = entry('### Minor Changes\n\n- One.\n- Two.\n');
+  const french = entry('### Minor Changes\n\n- Un.\n- Deux.\n');
+  assert.deepEqual(translatedSections(english, french), [{ kind: 'new', items: ['Un.', 'Deux.'], translated: true }]);
+});
+
+test('a section with another number of items keeps its English items; the other sections are translated', () => {
+  const english = entry('### Minor Changes\n\n- One.\n- Two.\n\n### Patch Changes\n\n- Fix.\n');
+  const french = entry('### Minor Changes\n\n- Un.\n\n### Patch Changes\n\n- Correction.\n');
+  assert.deepEqual(translatedSections(english, french), [
+    { kind: 'new', items: ['One.', 'Two.'], translated: false },
+    { kind: 'fixed', items: ['Correction.'], translated: true },
+  ]);
+});
+
+test('a translation without the version, or without the section, gives the English items', () => {
+  const english = entry('### Minor Changes\n\n- One.\n\n### Patch Changes\n\n- Fix.\n');
+  const otherVersion = entry('### Minor Changes\n\n- Un.\n\n### Patch Changes\n\n- Correction.\n', '1.1.0 - 2026-01-01');
+  assert.deepEqual(translatedSections(english, null), [
+    { kind: 'new', items: ['One.'], translated: false },
+    { kind: 'fixed', items: ['Fix.'], translated: false },
+  ]);
+  assert.deepEqual(translatedSections(english, otherVersion).map((section) => section.translated), [false, false]);
+  const onlyNew = entry('### Minor Changes\n\n- Un.\n');
+  assert.deepEqual(translatedSections(english, onlyNew), [
+    { kind: 'new', items: ['Un.'], translated: true },
+    { kind: 'fixed', items: ['Fix.'], translated: false },
+  ]);
+});
+
+test('the kinds and their order come from the English entry; a translated section it does not have is ignored', () => {
+  const english = entry('### Patch Changes\n\n- Fix.\n');
+  const french = entry('### Minor Changes\n\n- Nouveau.\n\n### Patch Changes\n\n- Correction.\n');
+  assert.deepEqual(translatedSections(english, french), [{ kind: 'fixed', items: ['Correction.'], translated: true }]);
+  assert.deepEqual(translatedSections(entry('Only a sentence.\n'), french), []);
+  assert.deepEqual(translatedSections(undefined, undefined), []);
 });
 
 test('parseChangelog reads the heading, and gives null numbers to a heading that is not x.y.z - date', () => {

@@ -8,23 +8,46 @@ import { fileURLToPath } from 'node:url';
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures');
 const PAGE = readFileSync(join(FIXTURES, 'changelog-page.html'), 'utf8');
 const MARKDOWN = readFileSync(join(FIXTURES, 'changelog.md'), 'utf8');
+const FRENCH = readFileSync(join(FIXTURES, 'changelog.fr.md'), 'utf8');
 const KEY = 'hub.changelog.demo-app';
 const PANEL = '.hub-changelog-panel';
 const LINE = '#cl .hub-changelog-line';
 
 /* Opens the fixture. `failures`: how many requests of the changelog fail first. `stored`: the value of the seen memory
-   before the page's scripts run, set only when nothing is stored yet (so a reload keeps what the page stored). */
-async function openFixture(page, { failures = 0, stored = null, width = 1280, height = 800, noStorage = false } = {}) {
-  const requests = { changelog: 0 };
+   before the page's scripts run, set only when nothing is stored yet (so a reload keeps what the page stored).
+   `attrs`: attributes of <hub-changelog> (langs, lang); `htmlLang`: the page's language. `tr`: the translations by language,
+   { fr: { body, failures, delay } }; a language without one answers 404. `requests` counts the requests: changelog, and each
+   language; `urls` holds the paths asked for. */
+async function openFixture(page, {
+  failures = 0, stored = null, width = 1280, height = 800, noStorage = false, attrs = {}, htmlLang = 'en', tr = {},
+} = {}) {
+  const requests = { changelog: 0, urls: [] };
+  const extra = Object.entries(attrs).map(([name, value]) => ` ${name}="${value}"`).join('');
   await page.setViewportSize({ width, height });
   await page.route('**/changelog-fixture/**', async (route) => {
-    const path = new URL(route.request().url()).pathname;
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    const translated = /^\/changelog-fixture\/CHANGELOG\.([a-z]{2})\.md$/.exec(path);
+    if (translated) {
+      const lang = translated[1];
+      requests[lang] = (requests[lang] ?? 0) + 1;
+      requests.urls.push(path + url.search);
+      const answer = tr[lang];
+      if (!answer) return route.fulfill({ status: 404, body: 'not found' });
+      if (requests[lang] <= (answer.failures ?? 0)) return route.fulfill({ status: 500, body: 'boom' });
+      if (answer.delay) await new Promise((resolve) => setTimeout(resolve, answer.delay));
+      return route.fulfill({ status: 200, contentType: 'text/markdown; charset=utf-8', body: answer.body });
+    }
     if (path === '/changelog-fixture/CHANGELOG.md') {
       requests.changelog++;
+      requests.urls.push(path + url.search);
       if (requests.changelog <= failures) return route.fulfill({ status: 500, body: 'boom' });
       return route.fulfill({ status: 200, contentType: 'text/markdown; charset=utf-8', body: MARKDOWN });
     }
-    return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: PAGE });
+    const html = PAGE
+      .replace('<html lang="en">', `<html lang="${htmlLang}">`)
+      .replace('<hub-changelog id="cl"', `<hub-changelog id="cl"${extra}`);
+    return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html });
   });
   await page.addInitScript(({ key, stored, noStorage }) => {
     if (noStorage) {
@@ -296,4 +319,145 @@ test('Tab after "Show older versions" stays in the panel', async ({ page }) => {
     await page.keyboard.press('Shift+Tab');
     expect(await page.evaluate((panel) => document.querySelector(panel).contains(document.activeElement), PANEL)).toBe(true);
   }
+});
+
+/* ----- translations (langs): CHANGELOG.<lang>.md next to CHANGELOG.md ----- */
+
+const WITHOUT_0_6_1 = FRENCH.replace(/## 0\.6\.1 [\s\S]*?(?=## 0\.6\.0)/, '');
+const ONE_ITEM_LESS = FRENCH.replace(/- \*\*Export\*\* : [^\n]*\n/, '');
+const FIRST_FRENCH_ITEM = 'Recherche : un titre tapé avec des fautes est trouvé';
+
+test('with langs, the entries of the page language are shown in it, and their lists say so', async ({ page }) => {
+  const requests = await openFixture(page, { attrs: { langs: 'fr de' }, htmlLang: 'fr', tr: { fr: { body: FRENCH } } });
+  expect(requests.fr).toBeUndefined();
+  await page.click(LINE);
+  await expect(page.locator('.hub-changelog-version')).toHaveCount(5);
+  await expect(page.locator(LINE)).toHaveText('Version 0.7.0 · Nouveautés');
+  await expect(page.locator('.hub-changelog-heading').first()).toContainText('7 mars 2026');
+  await expect(page.locator('.hub-changelog-items').first()).toHaveAttribute('lang', 'fr');
+  await expect(page.locator('.hub-changelog-items li').first()).toHaveText(FIRST_FRENCH_ITEM);
+  await expect(page.locator('.hub-changelog-tag--new').first()).toHaveText('Nouveau');
+  expect(requests.fr).toBe(1);
+  expect(requests.changelog).toBe(1);
+});
+
+test('a version the translation lacks is shown in English with lang="en"; the others are French', async ({ page }) => {
+  await openFixture(page, { attrs: { langs: 'fr' }, htmlLang: 'fr', tr: { fr: { body: WITHOUT_0_6_1 } } });
+  await page.click(LINE);
+  const versions = page.locator('.hub-changelog-version');
+  await expect(versions).toHaveCount(5);
+  await expect(versions.nth(0).locator('.hub-changelog-items')).toHaveAttribute('lang', 'fr');
+  await expect(versions.nth(1).locator('.hub-changelog-heading')).toContainText('Version 0.6.1');
+  await expect(versions.nth(1).locator('.hub-changelog-items')).toHaveAttribute('lang', 'en');
+  await expect(versions.nth(1).locator('.hub-changelog-items li')).toHaveText('The count of rows is right after a delete.');
+  await expect(versions.nth(2).locator('.hub-changelog-items')).toHaveAttribute('lang', 'fr');
+  await expect(versions.nth(2).locator('.hub-changelog-items li')).toHaveText('Partage : un lien peut être copié depuis la liste.');
+});
+
+test('a section with another number of items than CHANGELOG.md is shown in English', async ({ page }) => {
+  await openFixture(page, { attrs: { langs: 'fr' }, htmlLang: 'fr', tr: { fr: { body: ONE_ITEM_LESS } } });
+  await page.click(LINE);
+  const first = page.locator('.hub-changelog-version').first();
+  await expect(first.locator('.hub-changelog-items')).toHaveAttribute('lang', 'en');
+  await expect(first.locator('.hub-changelog-items li')).toHaveCount(3);
+  await expect(first.locator('.hub-changelog-items li').first()).toHaveText('Search: a title typed with mistakes is found');
+  await expect(page.locator('.hub-changelog-version').nth(1).locator('.hub-changelog-items')).toHaveAttribute('lang', 'fr');
+});
+
+test('a translation that does not load falls back to English, without an error message', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const requests = await openFixture(page, { attrs: { langs: 'de', lang: 'de' } });
+  await page.click(LINE);
+  await expect(page.locator('.hub-changelog-version')).toHaveCount(5);
+  await expect(page.locator('.hub-changelog-items').first()).toHaveAttribute('lang', 'en');
+  await expect(page.locator('.hub-changelog-items li').first()).toHaveText('Search: a title typed with mistakes is found');
+  expect(await page.getByRole('alert').count()).toBe(0);
+  expect(requests.de).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test('a translation that failed is tried again the next time the panel opens; the English is not loaded again', async ({ page }) => {
+  const requests = await openFixture(page, { attrs: { langs: 'fr', lang: 'fr' }, tr: { fr: { body: FRENCH, failures: 1 } } });
+  await page.click(LINE);
+  await expect(page.locator('.hub-changelog-items').first()).toHaveAttribute('lang', 'en');
+  await page.keyboard.press('Escape');
+  await page.click(LINE);
+  await expect(page.locator('.hub-changelog-items').first()).toHaveAttribute('lang', 'fr');
+  expect(requests.fr).toBe(2);
+  expect(requests.changelog).toBe(1);
+});
+
+test('without langs there is no translation request, whatever the page language', async ({ page }) => {
+  const requests = await openFixture(page, { htmlLang: 'fr', tr: { fr: { body: FRENCH } } });
+  await page.click(LINE);
+  await expect(page.locator('.hub-changelog-version')).toHaveCount(5);
+  await expect(page.locator('.hub-changelog-items').first()).toHaveAttribute('lang', 'en');
+  expect(requests.fr).toBeUndefined();
+});
+
+test('changing the language while the panel is open shows that language; a language already loaded needs no request', async ({ page }) => {
+  const requests = await openFixture(page, { attrs: { langs: 'fr' }, tr: { fr: { body: FRENCH } } });
+  await page.click(LINE);
+  const first = page.locator('.hub-changelog-items').first();
+  await expect(first).toHaveAttribute('lang', 'en');
+  await page.locator('#cl').evaluate((el) => el.setAttribute('lang', 'fr'));
+  await expect(first).toHaveAttribute('lang', 'fr');
+  await expect(page.locator('.hub-changelog-items li').first()).toHaveText(FIRST_FRENCH_ITEM);
+  await page.locator('#cl').evaluate((el) => el.setAttribute('lang', 'en'));
+  await expect(first).toHaveAttribute('lang', 'en');
+  await page.locator('#cl').evaluate((el) => el.setAttribute('lang', 'fr'));
+  await expect(first).toHaveAttribute('lang', 'fr');
+  expect(requests.fr).toBe(1);
+});
+
+test('an answer for the language before a switch is not shown after it, and no English shows while the translation loads', async ({ page }) => {
+  const requests = await openFixture(page, { attrs: { langs: 'fr de', lang: 'fr' }, tr: { fr: { body: FRENCH, delay: 800 } } });
+  const frAnswered = page.waitForResponse((response) => response.url().endsWith('/changelog-fixture/CHANGELOG.fr.md'));
+  await page.click(LINE);
+  await expect(page.getByRole('status')).toHaveText('Chargement…');
+  expect(await page.locator('.hub-changelog-version').count()).toBe(0);
+  await page.locator('#cl').evaluate((el) => el.setAttribute('lang', 'de'));
+  await expect(page.locator('.hub-changelog-items').first()).toHaveAttribute('lang', 'en');
+  await frAnswered;
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  await expect(page.locator('.hub-changelog-items').first()).toHaveAttribute('lang', 'en');
+  await expect(page.locator('.hub-changelog-items li').first()).toHaveText('Search: a title typed with mistakes is found');
+  await page.locator('#cl').evaluate((el) => el.setAttribute('lang', 'fr'));
+  await expect(page.locator('.hub-changelog-items li').first()).toHaveText(FIRST_FRENCH_ITEM);
+  expect(requests.fr).toBe(1);
+});
+
+test('load(lang) is called with en for the changelog and with the page language for its translation', async ({ page }) => {
+  await openFixture(page, { attrs: { langs: 'fr', lang: 'fr' }, tr: { fr: { body: FRENCH } } });
+  await page.locator('#cl').evaluate((el) => {
+    window.calls = [];
+    el.load = async (lang) => {
+      window.calls.push(lang);
+      const response = await fetch(lang === 'en' ? '/changelog-fixture/CHANGELOG.md' : `/changelog-fixture/CHANGELOG.${lang}.md`);
+      return response.text();
+    };
+  });
+  await page.click(LINE);
+  await expect(page.locator('.hub-changelog-items').first()).toHaveAttribute('lang', 'fr');
+  expect(await page.evaluate(() => window.calls)).toEqual(['en', 'fr']);
+});
+
+test('a failed English load shows the message and Retry, and Retry loads the translation too', async ({ page }) => {
+  const requests = await openFixture(page, { failures: 1, attrs: { langs: 'fr', lang: 'fr' }, tr: { fr: { body: FRENCH } } });
+  await page.click(LINE);
+  await expect(page.getByRole('alert')).toHaveText('La liste n’a pas pu être chargée.');
+  await page.getByRole('button', { name: 'Réessayer' }).click();
+  await expect(page.locator('.hub-changelog-items').first()).toHaveAttribute('lang', 'fr');
+  await expect(page.locator('.hub-changelog-items li').first()).toHaveText(FIRST_FRENCH_ITEM);
+  expect(requests.changelog).toBe(2);
+  expect(requests.fr).toBe(1);
+});
+
+test('the translation keeps the query of src', async ({ page }) => {
+  const requests = await openFixture(page, { attrs: { langs: 'fr', lang: 'fr' }, tr: { fr: { body: FRENCH } } });
+  await page.locator('#cl').evaluate((el) => el.setAttribute('src', '/changelog-fixture/CHANGELOG.md?v=2'));
+  await page.click(LINE);
+  await expect(page.locator('.hub-changelog-items').first()).toHaveAttribute('lang', 'fr');
+  expect(requests.urls).toEqual(expect.arrayContaining(['/changelog-fixture/CHANGELOG.md?v=2', '/changelog-fixture/CHANGELOG.fr.md?v=2']));
 });

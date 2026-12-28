@@ -18,8 +18,9 @@ export {
   FIELD_TYPES, normalizeSchema, defaultsOf, coerceValue, validateField, mergeDefaults, createDeviceStore, createAccountStore,
   storeFor, loadAppSettings,
 } from './settings-schema.js';
-export { parseChangelog, compareVersions, changelogSections } from './changelog.js';
+export { parseChangelog, compareVersions, changelogSections, translatedSections } from './changelog.js';
 export {
   HubChangelog, textsFor as changelogTexts, hasUnseen as changelogHasUnseen, markSeen as changelogMarkSeen,
+  translationUrl as changelogTranslationUrl,
 } from './elements/changelog.js';
 export { defineHubElements } from './elements/index.js';

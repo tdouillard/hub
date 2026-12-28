@@ -20,6 +20,7 @@
 - Conventional Commits with a scope, e.g. `feat(hub): …`, `fix(kit): …`. One topic per PR.
 - Text shown to users goes through i18n in en, fr and de.
 - Every change users can notice adds a version at the top of `CHANGELOG.md` in the same commit or PR (feature = minor, fix = patch; docs, CI and internal changes need none) and sets it in `package.json` and `package-lock.json`.
+- An app with a translated UI translates each new entry into every `CHANGELOG.<lang>.md` in the same commit or PR: the same versions, dates and sections, the same item count (the CI check reads them). The Hub shows no changelog, so it has no translations.
 - No new dependency without a reason in the PR.
 
 ## Don't

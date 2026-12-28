@@ -1,6 +1,8 @@
 name: changelog
 description: >
   Checks CHANGELOG.md: format, order, and the version at the top against the package files.
+  Each translation (CHANGELOG.<lang>.md, e.g. CHANGELOG.fr.md) is checked against it: the same versions, dates, order,
+  sections and item counts.
   On a pull request titled feat or fix, also asks for a new version, unless it has the `no-version` label.
   Needs actions/checkout before it. No secret.
 

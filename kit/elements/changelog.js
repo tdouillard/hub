@@ -5,17 +5,25 @@
      version   the app's version, shown in the line
      app-id    the key of the "seen" memory (localStorage `hub.changelog.<app-id>`). Without it no dot is ever shown.
      src       the URL of the changelog, fetched the first time the panel opens
-     lang      the language of the texts (else <html lang>, else en). The entries stay in English.
+     lang      the language of the texts and of the entries (else <html lang>, else en)
+     langs     the languages that have a translation, e.g. "fr de" (spaces or commas). The translation of a language is
+               CHANGELOG.<lang>.md next to src (translationUrl), or load(lang). Without langs only the English is loaded.
    Properties (set from JavaScript):
-     load      async function returning the Markdown; it wins over src. For a bundler:
-               () => import('../CHANGELOG.md?raw').then((m) => m.default)
+     load      async function (lang) returning the Markdown; it wins over src. 'en' for the changelog, the language for a
+               translation. For a bundler, with FILES = { en: () => import('../CHANGELOG.md?raw'), fr: () => import(...) }:
+                 (lang) => FILES[lang]().then((m) => m.default)
      labels    overrides of the texts, by key: { version, whatsNew, new, fixed, showOlder, close, loading, failed, retry, dot }
      storage   the storage of the "seen" memory (tests; defaults to localStorage)
    Methods: open(), close().
    Events, bubbling from the element: hub-changelog-open, hub-changelog-close.
 
+   Translations: the versions, their order and their dates come from the English file. A translated list replaces the English
+   one when the translation has that version and that section with the same number of items (translatedSections); the rest is
+   English, with lang="en" on its list. A failed translation falls back to English without a message. The list waits for the
+   English and the translation, so the English never shows first.
+
    Only ../changelog.js is imported, so an app without the kit copies this file, changelog.js and changelog.css. */
-import { changelogSections, compareVersions, parseChangelog, versionNumbers } from '../changelog.js';
+import { changelogSections, compareVersions, parseChangelog, translatedSections, versionNumbers } from '../changelog.js';
 
 const Base = globalThis.HTMLElement ?? class {};
 
@@ -160,15 +168,30 @@ export function versionsOf(markdown) {
   return parseChangelog(markdown).filter((entry) => entry.numbers);
 }
 
+/* The URL of the translation of a changelog: ".<lang>" before the final ".md" of src, its ?query and #hash kept. null when src
+   does not end in .md. */
+export function translationUrl(src, lang) {
+  const match = /^([^?#]*)\.md((?:\?[^#]*)?(?:#.*)?)$/.exec(String(src));
+  return match ? `${match[1]}.${lang}.md${match[2]}` : null;
+}
+
+/* The languages of the langs attribute: two letters each, separated by spaces or commas, each once. English is not a translation. */
+export function translationLangs(value) {
+  const codes = String(value ?? '').toLowerCase().split(/[\s,]+/).filter((code) => /^[a-z]{2}$/.test(code) && code !== 'en');
+  return [...new Set(codes)];
+}
+
 /* Private functions are arrow fields, not private methods: Safari 14 does not know those, and in an app without a build step the
    whole page would fail to load. */
 export class HubChangelog extends Base {
   #load = null;
   #labels = {};
   #storage;                // undefined: the browser's localStorage
-  #entries = null;         // the versions once loaded (kept in memory)
-  #pending = null;         // the load in flight
-  #failed = false;
+  #entries = new Map();    // lang -> its versions once loaded ('en' is the source; kept in memory)
+  #pending = new Map();    // lang -> the load in flight
+  #missed = new Set();     // the translations that failed: tried again the next time the panel opens
+  #failed = false;         // the English load failed: the message and Retry
+  #generation = 0;         // changed when the source changes: the answers of the old source are dropped
   #unseen = false;
   #built = false;
   #line = null;
@@ -185,7 +208,7 @@ export class HubChangelog extends Base {
   #titleId = '';
   #pressedBackdrop = false;
 
-  static get observedAttributes() { return ['version', 'app-id', 'src', 'lang']; }
+  static get observedAttributes() { return ['version', 'app-id', 'src', 'lang', 'langs']; }
 
   get load() { return this.#load; }
   set load(value) { this.#load = typeof value === 'function' ? value : null; this.#reset(); }
@@ -237,6 +260,7 @@ export class HubChangelog extends Base {
 
     markSeen(this.#store(), this.getAttribute('app-id'), this.getAttribute('version'));
     this.#unseen = false;
+    this.#missed.clear();   // a translation that failed is tried again on each opening
     this.#refresh();   // also loads the changelog, the first time
     this.#closeButton.focus();
     this.dispatchEvent(new CustomEvent('hub-changelog-open', { bubbles: true }));
@@ -257,6 +281,17 @@ export class HubChangelog extends Base {
 
   #texts = () => {
     return textsFor(langOf(this.getAttribute('lang'), this.ownerDocument.documentElement.lang), this.#labels);
+  };
+
+  /* The two-letter language of the page, in lower case: "fr-CA" is "fr". */
+  #shortLang = () => {
+    return langOf(this.getAttribute('lang'), this.ownerDocument.documentElement.lang).slice(0, 2).toLowerCase();
+  };
+
+  /* The language whose translation is loaded, or null: English, or a language that langs does not list. */
+  #translationLang = () => {
+    const lang = this.#shortLang();
+    return lang !== 'en' && translationLangs(this.getAttribute('langs')).includes(lang) ? lang : null;
   };
 
   #build = () => {
@@ -308,9 +343,12 @@ export class HubChangelog extends Base {
     if (removed) this.dispatchEvent(new CustomEvent('hub-changelog-close', { bubbles: true }));
   };
 
-  /* Drops the loaded text (the source changed). */
+  /* Drops everything loaded (the source changed); the answers still in flight are dropped too. */
   #reset = () => {
-    this.#entries = null;
+    this.#generation++;
+    this.#entries.clear();
+    this.#pending.clear();
+    this.#missed.clear();
     this.#failed = false;
     this.#refresh();
   };
@@ -328,33 +366,48 @@ export class HubChangelog extends Base {
     this.#title.textContent = T.whatsNew;
     this.#closeButton.setAttribute('aria-label', T.close);
     this.#renderBody();
-    if (this.#entries === null && !this.#failed) this.#ensure();
+    this.#ensure();
   };
 
-  /* Loads the changelog once; a load in flight is shared. A failure shows the message and Retry. */
+  /* Starts the loads the panel needs, each once: the English changelog, and the translation of the page's language if it has one. */
   #ensure = () => {
-    if (this.#entries !== null) return Promise.resolve();
-    if (!this.#pending) {
-      this.#failed = false;
-      this.#pending = this.#fetchText()
-        .then((entries) => { this.#entries = entries; })
-        .catch(() => { this.#failed = true; })
-        .finally(() => {
-          this.#pending = null;
-          this.#renderBody();
-        });
-    }
-    return this.#pending;
+    this.#want('en');
+    const lang = this.#translationLang();
+    if (lang) this.#want(lang);
   };
 
-  #fetchText = async () => {
+  /* Loads one changelog; a load in flight is shared. A failed English load shows the message and Retry. A failed translation is
+     silent: the English shows, and it is tried again the next time the panel opens. An answer for an old source is dropped. */
+  #want = (lang) => {
+    if (this.#entries.has(lang) || this.#pending.has(lang)) return;
+    if (lang === 'en' ? this.#failed : this.#missed.has(lang)) return;
+    const generation = this.#generation;
+    const current = () => generation === this.#generation;
+    this.#pending.set(lang, this.#fetchText(lang)
+      .then((entries) => {
+        if (current()) this.#entries.set(lang, entries);
+      }, () => {
+        if (!current()) return;
+        if (lang === 'en') this.#failed = true;
+        else this.#missed.add(lang);
+      })
+      .finally(() => {
+        if (!current()) return;
+        this.#pending.delete(lang);
+        this.#renderBody();
+      }));
+  };
+
+  /* The versions of one changelog: 'en' from src or load('en'), a translation from its own URL or load(lang). */
+  #fetchText = async (lang) => {
     let markdown;
     if (this.#load) {
-      markdown = await this.#load();
+      markdown = await this.#load(lang);
     } else {
       const src = this.getAttribute('src');
-      if (!src) throw new Error('hub-changelog: no changelog (src or load)');
-      const response = await fetch(src);
+      const url = lang === 'en' ? src : translationUrl(src, lang);
+      if (!url) throw new Error('hub-changelog: no changelog (src or load)');
+      const response = await fetch(url);
       if (!response.ok) throw new Error(`hub-changelog: HTTP ${response.status}`);
       markdown = await response.text();
     }
@@ -375,15 +428,23 @@ export class HubChangelog extends Base {
       body.append(message, retry);
       return;
     }
-    if (this.#entries === null) {
+    // The list waits for English and, when the page's language has a translation, for its answer (loaded or failed).
+    const translationLang = this.#translationLang();
+    const waiting = !this.#entries.has('en')
+      || (translationLang !== null && !this.#entries.has(translationLang) && !this.#missed.has(translationLang));
+    if (waiting) {
       const loading = el('p', 'hub-changelog-message', { role: 'status' });
       loading.textContent = T.loading;
       body.append(loading);
       return;
     }
     const lang = langOf(this.getAttribute('lang'), this.ownerDocument.documentElement.lang);
-    const entries = this.#entries;
-    for (const entry of entries.slice(0, this.#shown)) body.append(this.#versionNode(entry, T, lang));
+    const entries = this.#entries.get('en');
+    const translated = translationLang !== null && this.#entries.has(translationLang) ? this.#entries.get(translationLang) : [];
+    for (const entry of entries.slice(0, this.#shown)) {
+      const translatedEntry = translated.find((candidate) => candidate.version === entry.version) ?? null;
+      body.append(this.#versionNode(entry, translatedEntry, T, lang, translationLang));
+    }
     if (entries.length > this.#shown) {
       const more = el('button', 'hub-changelog-btn', { type: 'button' });
       more.textContent = T.showOlder;
@@ -398,7 +459,7 @@ export class HubChangelog extends Base {
     }
   };
 
-  #versionNode = (entry, T, lang) => {
+  #versionNode = (entry, translatedEntry, T, lang, translationLang) => {
     const article = el('article', 'hub-changelog-version');
     const heading = el('h3', 'hub-changelog-heading', { tabindex: '-1' });
     heading.textContent = versionText(T.version, entry.version);
@@ -406,10 +467,10 @@ export class HubChangelog extends Base {
     date.textContent = dateLabel(entry.date, lang);
     heading.append(' ', date);
     article.append(heading);
-    for (const section of changelogSections(entry)) {
+    for (const section of translatedSections(entry, translatedEntry)) {
       const tag = el('h4', `hub-changelog-tag hub-changelog-tag--${section.kind}`);
       tag.textContent = section.kind === 'new' ? T.new : T.fixed;
-      const items = el('ul', 'hub-changelog-items', { lang: 'en' });
+      const items = el('ul', 'hub-changelog-items', { lang: section.translated ? translationLang : 'en' });
       for (const text of section.items) {
         const item = el('li');
         item.textContent = text;

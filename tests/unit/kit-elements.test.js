@@ -8,7 +8,8 @@ import { DEFAULT_LABELS as ACCESS_LABELS, labelsWithDefaults as accessLabelsWith
 import { HubAppHeader } from '../../kit/elements/app-header.js';
 import { HubSettings, fieldInputId, navItems, sectionDomId } from '../../kit/elements/settings.js';
 import {
-  HubChangelog, TEXTS as CHANGELOG_TEXTS, dateLabel, hasUnseen, langOf, markSeen, seenKey, textsFor, versionText, versionsOf,
+  HubChangelog, TEXTS as CHANGELOG_TEXTS, dateLabel, hasUnseen, langOf, markSeen, seenKey, textsFor, translationLangs, translationUrl,
+  versionText, versionsOf,
 } from '../../kit/elements/changelog.js';
 
 /* jsdom is not a dependency of the hub, so the components are tested through their pure helpers. The modules themselves
@@ -244,4 +245,36 @@ test('versionsOf keeps the entries with a valid heading, newest first', () => {
   const markdown = '# Changelog\n\n## 0.2.0 - 2026-02-01\n\n### Minor Changes\n\n- New.\n\n## soon\n\nNo.\n\n## 0.1.0 - 2026-01-01\n';
   assert.deepEqual(versionsOf(markdown).map((entry) => entry.version), ['0.2.0', '0.1.0']);
   assert.deepEqual(versionsOf(''), []);
+});
+
+test('translationUrl puts the language before the final .md, and keeps the query and the hash', () => {
+  assert.equal(translationUrl('CHANGELOG.md', 'fr'), 'CHANGELOG.fr.md');
+  assert.equal(translationUrl('CHANGELOG.md?v=2', 'fr'), 'CHANGELOG.fr.md?v=2');
+  assert.equal(translationUrl('/app/CHANGELOG.md#top', 'de'), '/app/CHANGELOG.de.md#top');
+  assert.equal(translationUrl('https://x.example/app/CHANGELOG.md?v=2#top', 'nl'), 'https://x.example/app/CHANGELOG.nl.md?v=2#top');
+  assert.equal(translationUrl('docs.md/CHANGELOG.md', 'fr'), 'docs.md/CHANGELOG.fr.md', 'only the final .md counts');
+  assert.equal(translationUrl('CHANGELOG.md?next=a.md', 'fr'), 'CHANGELOG.fr.md?next=a.md');
+});
+
+test('translationUrl is null when the path does not end in .md', () => {
+  assert.equal(translationUrl('CHANGELOG.txt', 'fr'), null);
+  assert.equal(translationUrl('CHANGELOG.md.html', 'fr'), null);
+  assert.equal(translationUrl('CHANGELOG', 'fr'), null);
+  assert.equal(translationUrl('', 'fr'), null);
+  assert.equal(translationUrl(null, 'fr'), null);
+});
+
+test('translationLangs reads the two-letter codes of langs, in any order and separator, without English or repeats', () => {
+  assert.deepEqual(translationLangs('fr de'), ['fr', 'de']);
+  assert.deepEqual(translationLangs('fr,de , NL\tfr'), ['fr', 'de', 'nl']);
+  assert.deepEqual(translationLangs('en fr'), ['fr'], 'English is never a translation');
+  assert.deepEqual(translationLangs('fra french f1 d'), []);
+  assert.deepEqual(translationLangs(null), []);
+  assert.deepEqual(translationLangs(''), []);
+});
+
+test('the changelog element observes langs, and the kit index exports the translation helpers', () => {
+  assert.ok(HubChangelog.observedAttributes.includes('langs'));
+  assert.ok(HubChangelog.observedAttributes.includes('lang'));
+  assert.equal(kit.changelogTranslationUrl, translationUrl);
 });

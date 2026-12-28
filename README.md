@@ -71,7 +71,9 @@ Every repo has a `CHANGELOG.md`: one version per change that users can notice, n
 
 Locally, from a repo's folder: `node ../hub/scripts/changelog/cli.js`.
 
-An app that shows its version shows it with `<hub-changelog>` from the kit: the version line opens a "What's new" panel that reads the app's `CHANGELOG.md`. New apps start with it. How to add it, with or without a bundler, is in the [kit's README](kit/README.md#the-changelog-panel-elementschangelogjs). An app that does not use the kit copies `kit/changelog.js` and `kit/elements/changelog.{js,css}` into `vendor/hub-kit/`, keeping the folders, and copies them again at each kit release: the automatic update does not reach copies.
+A translated app also keeps `CHANGELOG.<lang>.md` next to `CHANGELOG.md`, for each language its UI has (`CHANGELOG.fr.md`, `CHANGELOG.de.md`). Each translation has the same versions, dates and `### ... Changes` headings as `CHANGELOG.md`, and the same number of items in each section; only the item text is translated. The check reads every `CHANGELOG.<lang>.md` in the folder against `CHANGELOG.md` and reports its problems. An app with a translated UI translates each new entry into every translation in the same commit or pull request. The Hub shows no changelog, so it has no translations.
+
+An app that shows its version shows it with `<hub-changelog>` from the kit: the version line opens a "What's new" panel that reads the app's `CHANGELOG.md`, in the page's language when the app has translations. New apps start with it. How to add it, with or without a bundler, and with translations, is in the [kit's README](kit/README.md#the-changelog-panel-elementschangelogjs). An app that does not use the kit copies `kit/changelog.js` and `kit/elements/changelog.{js,css}` into `vendor/hub-kit/`, keeping the folders, and copies them again at each kit release: the automatic update does not reach copies.
 
 ## The registry: `apps.json`
 

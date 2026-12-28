@@ -220,14 +220,44 @@ defineHubElements();
 document.querySelector('hub-changelog').load = () => import('../CHANGELOG.md?raw').then((m) => m.default);
 ```
 
+With translations, the app lists the languages it has a `CHANGELOG.<lang>.md` for, and loads each by language:
+
+```html
+<hub-changelog version="0.20.0" app-id="my-app" src="CHANGELOG.md" langs="fr de"></hub-changelog>
+```
+
+```js
+const FILES = {
+  en: () => import('../CHANGELOG.md?raw'),
+  fr: () => import('../CHANGELOG.fr.md?raw'),
+  de: () => import('../CHANGELOG.de.md?raw'),
+};
+document.querySelector('hub-changelog').load = (lang) => FILES[lang]().then((m) => m.default);
+```
+
 - Attributes: `version` (shown), `app-id` (the key of the "seen" memory, `localStorage` `hub.changelog.<app-id>`; without it no
   dot is shown), `src` (the URL of the changelog, fetched the first time the panel opens), `lang` (else `<html lang>`, else
-  `en`). A change of an attribute updates the line.
-- Properties: `load` (an async function returning the Markdown; it wins over `src`), `labels` (overrides of the texts, by key:
-  `version`, `whatsNew`, `new`, `fixed`, `showOlder`, `close`, `loading`, `failed`, `retry`, `dot`), `storage` (tests).
-  Methods: `open()`, `close()`.
-- The texts are built in for en, fr and de; another language takes `labels`. The entries stay in English (`lang="en"` on them).
-- Nothing is loaded until the panel opens. A failed load shows a message and Retry. A loaded changelog is kept in memory.
+  `en`), `langs` (the languages that have a translation, e.g. `fr de`, separated by spaces or commas). A change of an attribute
+  updates the line.
+- Properties: `load` (an async function `(lang) => Promise<string>` returning the Markdown; `'en'` for the changelog, the
+  language for its translation; it wins over `src`), `labels` (overrides of the texts, by key: `version`, `whatsNew`, `new`,
+  `fixed`, `showOlder`, `close`, `loading`, `failed`, `retry`, `dot`), `storage` (tests). Methods: `open()`, `close()`.
+- The texts are built in for en, fr and de; another language takes `labels`.
+- Translations: the translation of a language is `CHANGELOG.<lang>.md` next to `src` (`translationUrl(src, lang)` puts `.<lang>`
+  before the final `.md` and keeps the `?query` and `#hash`; exported as `changelogTranslationUrl` from the kit), or `load(lang)`.
+  The versions, their order and their dates come from `CHANGELOG.md`. For each section, the translated items are shown when the
+  translation has that version and that section with the same number of items (`translatedSections`); otherwise the English
+  items are shown. Each list says its language (`lang="fr"`, or `lang="en"` when it is English). Without `langs`, nothing is
+  translated and no translation is requested. A language that `langs` does not list is shown in English.
+- Loading: nothing is loaded until the panel opens. The English changelog and the translation of the current language load
+  together, and the list waits for both, so English never shows first. A failed English load shows a message and Retry. A
+  failed translation is silent (English shows) and is tried again the next time the panel opens. Each language is loaded once
+  and kept in memory; a change of `lang` loads that translation when it is needed. A change of `src` or `load` drops everything
+  loaded, including the answers still in flight.
+- The CI check reads each `CHANGELOG.<lang>.md` against `CHANGELOG.md`: the same versions, dates, order and sections, and the
+  same number of items in each section (`checkTranslation` in `scripts/changelog/lib.js`).
+- The rule for the apps: an app with a translated UI translates each new entry into every `CHANGELOG.<lang>.md` in the same
+  commit or pull request. An app without translations has none, and `langs` is left out.
 - The panel shows 5 versions; "Show older versions" shows the rest and moves the focus to the first one it shows. Each version
   has its number and its date in the page's language.
 - The seen memory: no stored value (a new visitor) stores the current version and shows no dot; an older stored version shows

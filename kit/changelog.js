@@ -83,3 +83,16 @@ export function changelogSections(entry) {
   }
   return [...merged].map(([kind, items]) => ({ kind, items })).filter((section) => section.items.length > 0);
 }
+
+/* The lists of a version in the language of its translation: for each section of the English entry, the translated items when
+   the translation has the same version and that section with the same number of items; otherwise the English items. The kinds
+   and their order come from the English entry. translated says which section got its translated items. */
+export function translatedSections(entry, translatedEntry) {
+  const english = changelogSections(entry);
+  const translated = translatedEntry && translatedEntry.version === entry?.version ? changelogSections(translatedEntry) : [];
+  return english.map((section) => {
+    const other = translated.find((candidate) => candidate.kind === section.kind);
+    const usable = Boolean(other) && other.items.length === section.items.length;
+    return { kind: section.kind, items: usable ? other.items : section.items, translated: usable };
+  });
+}
