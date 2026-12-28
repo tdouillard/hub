@@ -432,17 +432,14 @@ export class HubChangelog extends Base {
     if (event.key !== 'Tab') return;
     const items = [...this.#dialog.querySelectorAll(FOCUSABLE)];
     if (!items.length) return;
-    const first = items[0];
-    const last = items[items.length - 1];
+    // The focus can be on a heading ("Show older versions" puts it there), which is not one of the items: look at the order in the
+    // page, not at the first and the last item only.
     const active = this.ownerDocument.activeElement;
     const inside = this.#dialog.contains(active);
-    if (event.shiftKey && (active === first || !inside)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && (active === last || !inside)) {
-      event.preventDefault();
-      first.focus();
-    }
+    const side = event.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+    if (inside && items.some((item) => item !== active && active.compareDocumentPosition(item) & side)) return;
+    event.preventDefault();
+    items[event.shiftKey ? items.length - 1 : 0].focus();
   };
 
   /* Focus that lands outside the panel while it is open comes back to its close button. */

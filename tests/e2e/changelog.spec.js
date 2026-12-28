@@ -282,3 +282,18 @@ test('global styles of the app for buttons, headings and lists do not reach the 
   expect(await more.evaluate((node) => getComputedStyle(node).transform)).toBe('none');
   expect(await more.evaluate((node) => getComputedStyle(node).textTransform)).toBe('none');
 });
+
+test('Tab after "Show older versions" stays in the panel', async ({ page }) => {
+  await openFixture(page);
+  await page.click(LINE);
+  await page.getByRole('button', { name: 'Show older versions' }).click();
+  await expect(page.locator('.hub-changelog-heading').nth(5)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.hub-changelog-close')).toBeFocused();
+  await page.locator('.hub-changelog-heading').nth(5).focus();
+  // Backwards, Chromium may stop on the list itself first (a scrolling box takes the focus): still in the panel.
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Shift+Tab');
+    expect(await page.evaluate((panel) => document.querySelector(panel).contains(document.activeElement), PANEL)).toBe(true);
+  }
+});
