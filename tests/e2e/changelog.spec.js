@@ -257,3 +257,28 @@ test('on a phone the panel is a sheet on the bottom edge, full width, and its li
   const scrolls = await page.locator('.hub-changelog-body').evaluate((el) => getComputedStyle(el).overflowY);
   expect(scrolls).toBe('auto');
 });
+
+/* ----- inside an app with its own global styles ----- */
+
+test('global styles of the app for buttons, headings and lists do not reach the panel', async ({ page }) => {
+  await openFixture(page);
+  await page.addStyleTag({ content: `
+    button { text-transform: uppercase; letter-spacing: 4px; width: 200px; box-shadow: 0 0 9px red; }
+    button:hover { background: red; transform: translateY(-4px); }
+    h2, h3 { color: red; text-transform: uppercase; text-align: center; }
+    ul, li { list-style: none; }
+  ` });
+  await page.click(LINE);
+  await expect(page.locator('.hub-changelog-version')).toHaveCount(5);
+  const style = (selector, name) => page.locator(selector).first().evaluate((node, prop) => getComputedStyle(node)[prop], name);
+  expect(await style('.hub-changelog-items li', 'listStyleType')).toBe('disc');
+  expect(await style('.hub-changelog-heading', 'textTransform')).toBe('none');
+  expect(await style('.hub-changelog-title', 'color')).toBe(await style(PANEL, 'color'));
+  expect(await style('.hub-changelog-close', 'width')).toBe('36px');
+  const more = page.locator('.hub-changelog-btn');
+  const before = await more.evaluate((node) => getComputedStyle(node).backgroundColor);
+  await more.hover();
+  expect(await more.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(before);
+  expect(await more.evaluate((node) => getComputedStyle(node).transform)).toBe('none');
+  expect(await more.evaluate((node) => getComputedStyle(node).textTransform)).toBe('none');
+});

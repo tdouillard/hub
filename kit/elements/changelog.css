@@ -7,6 +7,34 @@
 
 hub-changelog { display: block; text-align: center; }
 
+/* Apps style bare buttons and lists (Tailwind's reset, a game's own buttons): what would leak into the panel is set here. */
+.hub-changelog-line,
+.hub-changelog-close,
+.hub-changelog-btn {
+  width: auto;
+  box-shadow: none;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-shadow: none;
+  text-transform: none;
+}
+.hub-changelog-title,
+.hub-changelog-heading,
+.hub-changelog-items li {
+  color: inherit;
+  letter-spacing: normal;
+  text-align: left;
+  text-shadow: none;
+  text-transform: none;
+}
+.hub-changelog-tag { letter-spacing: normal; text-shadow: none; text-transform: none; }
+button.hub-changelog-line:hover,
+button.hub-changelog-line:active,
+button.hub-changelog-close:hover,
+button.hub-changelog-close:active,
+button.hub-changelog-btn:hover,
+button.hub-changelog-btn:active { box-shadow: none; transform: none; }
+
 /* The line in the page: small, muted, at least 28px high to click. */
 .hub-changelog-line {
   display: inline-block;
@@ -22,7 +50,7 @@ hub-changelog { display: block; text-align: center; }
   line-height: 20px;
   cursor: pointer;
 }
-.hub-changelog-line:hover { color: var(--hcl-text, var(--pb-text, #26303c)); text-decoration: underline; }
+button.hub-changelog-line:hover { background: none; color: var(--hcl-text, var(--pb-text, #26303c)); text-decoration: underline; }
 .hub-changelog-line:focus { outline: 2px solid var(--hcl-accent, var(--pb-accent, #3554d6)); outline-offset: 2px; }
 .hub-changelog-line:focus:not(:focus-visible) { outline: none; }
 
@@ -117,7 +145,7 @@ html.hub-changelog-open { overflow: hidden; }
   line-height: 36px;
   cursor: pointer;
 }
-.hub-changelog-close:hover { background: var(--hcl-line, var(--pb-line, rgba(110, 124, 146, 0.22))); }
+button.hub-changelog-close:hover { background: var(--hcl-line, var(--pb-line, rgba(110, 124, 146, 0.22))); color: var(--hcl-text, var(--pb-text, #26303c)); }
 .hub-changelog-close:focus,
 .hub-changelog-btn:focus { outline: 2px solid var(--hcl-accent, var(--pb-accent, #3554d6)); outline-offset: 2px; }
 .hub-changelog-close:focus:not(:focus-visible),
@@ -170,8 +198,8 @@ html.hub-changelog-open { overflow: hidden; }
   border: 1px solid var(--hcl-mute, var(--pb-mute, #525d6b));
   color: var(--hcl-mute, var(--pb-mute, #525d6b));
 }
-.hub-changelog-items { margin: 0 0 0 18px; padding: 0; font-size: 14px; }
-.hub-changelog-items li { margin: 2px 0; }
+.hub-changelog-items { margin: 0 0 0 18px; padding: 0; font-size: 14px; list-style: disc outside; }
+.hub-changelog-items li { display: list-item; margin: 2px 0; padding: 0; list-style: inherit; }
 
 .hub-changelog-message { margin: 16px 0; color: var(--hcl-mute, var(--pb-mute, #525d6b)); }
 .hub-changelog-btn {
@@ -187,6 +215,7 @@ html.hub-changelog-open { overflow: hidden; }
   font-weight: 700;
   cursor: pointer;
 }
+button.hub-changelog-btn:hover { background: var(--hcl-accent, var(--pb-accent, #3554d6)); color: var(--hcl-on-accent, var(--pb-on-accent, #ffffff)); }
 
 @keyframes hub-changelog-in {
   from { opacity: 0; transform: scale(0.98); }
